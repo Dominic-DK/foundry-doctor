@@ -12,21 +12,24 @@
     --sky: #38bdf8; --violet: #a78bfa; --amber: #f59e0b;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.65; font-variant-numeric: tabular-nums; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Hiragino Sans", "PingFang SC", "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.65; font-variant-numeric: tabular-nums; }
   a { color: var(--sky); text-decoration: none; }
   a:hover { text-decoration: underline; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 80px; }
   nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 28px; flex-wrap: wrap; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; color: var(--text); }
   .badge { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; padding: 3px 9px; border-radius: 999px; background: var(--emerald-soft); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
-  .nav-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 10px; font-weight: 600; font-size: 0.88rem; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .12s, border-color .15s; }
+  .nav-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .lang-group { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .lang-btn { border: 0; background: transparent; color: var(--muted); padding: 7px 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+  .lang-btn.active { background: var(--emerald-soft); color: #6ee7b7; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 0.86rem; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .12s, border-color .15s; }
   .btn:hover { text-decoration: none; border-color: var(--sky); transform: translateY(-1px); }
   .btn-primary { background: var(--emerald); color: #052e16; border-color: var(--emerald); }
   .btn-primary:hover { border-color: #6ee7b7; }
   .hero { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: center; margin-bottom: 28px; }
   @media (max-width: 820px) { .hero { grid-template-columns: 1fr; } }
-  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.025em; }
+  h1 { font-size: 2.05rem; line-height: 1.22; margin: 0 0 12px; letter-spacing: -0.025em; }
   .lead { color: var(--muted); margin: 0 0 18px; }
   .cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 20px; }
@@ -66,8 +69,13 @@
       <span class="badge">v0.2.0 · Zero-Dep</span>
     </div>
     <div class="nav-actions">
-      <button id="lang-toggle" class="btn" type="button">한국어</button>
-      <a class="btn" href="./demo-dashboard-nda.html" data-i18n="nav_demo">Live NDA Demo</a>
+      <div class="lang-group" role="group" aria-label="Language">
+        <button class="lang-btn active" data-lang="en" type="button">EN</button>
+        <button class="lang-btn" data-lang="ko" type="button">한국어</button>
+        <button class="lang-btn" data-lang="ja" type="button">日本語</button>
+        <button class="lang-btn" data-lang="zh" type="button">简体中文</button>
+      </div>
+      <a class="btn demo-link" href="./demo-dashboard-nda.html?lang=en" data-i18n="nav_demo">Live NDA Demo</a>
       <a class="btn btn-primary" href="https://github.com/Dominic-DK/foundry-doctor" target="_blank" rel="noopener">GitHub</a>
     </div>
   </nav>
@@ -77,8 +85,8 @@
       <h1 data-i18n="hero_title">One-Shot Agent Build, 5-Axis Audit &amp; Auto-Cure Plugin</h1>
       <p class="lead" data-i18n="hero_lead">Unifies agent-foundry and agent-doctor into one Python 3.9+ stdlib polyglot plugin for Claude Code, OpenAI Codex, Google Antigravity, and Gemini CLI. No roleplay theater — disjoint ownership, cross-family critique, deterministic 5-axis gating, and NDA-safe dashboards.</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="./demo-dashboard-nda.html" data-i18n="cta_demo">Open Live 50-Agent NDA Dashboard</a>
-        <a class="btn" href="https://github.com/Dominic-DK/foundry-doctor#readme" target="_blank" rel="noopener" data-i18n="cta_docs">Read Docs (EN · KO · JA · ZH)</a>
+        <a class="btn btn-primary demo-link" href="./demo-dashboard-nda.html?lang=en" data-i18n="cta_demo">Open Live 50-Agent NDA Dashboard</a>
+        <a class="btn" id="readme-link" href="https://github.com/Dominic-DK/foundry-doctor#readme" target="_blank" rel="noopener" data-i18n="cta_docs">Read Docs (EN · KO · JA · ZH)</a>
       </div>
     </div>
     <div class="share-card-box">
@@ -116,10 +124,10 @@
   <section class="card">
     <h2 data-i18n="bench_title">Verified Bottom-Up Evidence</h2>
     <div class="kpi-row">
-      <div class="kpi"><small data-i18n="k1_l">Fault-Injection Repair (crew-desk)</small><strong>39.0 -&gt; 85.0</strong><small>0/6 -&gt; 6/6 fault survival</small></div>
-      <div class="kpi"><small data-i18n="k2_l">Dual-Mac Merged Fleet</small><strong>50 Agents</strong><small>84.2 / 100 (Tier A · 0 NDA leaks)</small></div>
-      <div class="kpi"><small data-i18n="k3_l">Freshly Forged Team Design</small><strong>80.0 / 80.0</strong><small>Maturity honestly starts at 0.0</small></div>
-      <div class="kpi"><small data-i18n="k4_l">External Dependencies</small><strong>0 Packages</strong><small>Python 3.9+ stdlib · 30/30 tests</small></div>
+      <div class="kpi"><small data-i18n="k1_l">Fault-Injection Repair (crew-desk)</small><strong>39.0 -&gt; 85.0</strong><small data-i18n="k1_s">0/6 -&gt; 6/6 fault survival</small></div>
+      <div class="kpi"><small data-i18n="k2_l">Dual-Mac Merged Fleet</small><strong data-i18n="k2_v">50 Agents</strong><small data-i18n="k2_s">84.2 / 100 (Tier A · 0 NDA leaks)</small></div>
+      <div class="kpi"><small data-i18n="k3_l">Freshly Forged Team Design</small><strong>80.0 / 80.0</strong><small data-i18n="k3_s">Maturity honestly starts at 0.0</small></div>
+      <div class="kpi"><small data-i18n="k4_l">External Dependencies</small><strong data-i18n="k4_v">0 Packages</strong><small data-i18n="k4_s">Python 3.9+ stdlib · 30/30 tests</small></div>
     </div>
   </section>
 
@@ -133,13 +141,13 @@
     </div>
     <div class="code-wrap">
       <pre id="install-code">/plugin install foundry-doctor --marketplace Dominic-DK/foundry-doctor</pre>
-      <button id="copy-install" class="btn copy-btn" type="button">Copy</button>
+      <button id="copy-install" class="btn copy-btn" type="button" data-i18n="copy_btn">Copy</button>
     </div>
   </section>
 
   <section class="card">
     <h2 data-i18n="viewer_title">Browser-Only Local Viewer (Zero Server Upload)</h2>
-    <p class="muted" data-i18n="viewer_desc">Drop any locally generated <code>audit-nda.json</code> or <code>audit.json</code> here to inspect summary KPIs and top agents entirely inside your browser memory.</p>
+    <p class="muted" data-i18n="viewer_desc">Drop any locally generated audit-nda.json or audit.json here to inspect summary KPIs and top agents entirely inside your browser memory.</p>
     <div id="dropzone" class="dropzone">
       <strong data-i18n="drop_hint">Drag &amp; drop audit-nda.json here or click to select</strong>
       <input id="file-input" type="file" accept=".json" class="hidden">
@@ -147,16 +155,16 @@
     <div id="viewer-out" class="hidden" style="margin-top:16px;">
       <div class="kpi-row" id="v-kpis"></div>
       <table>
-        <thead><tr><th>Agent</th><th>Kind</th><th>Design / 80</th><th>Total / 100</th><th>Tier</th></tr></thead>
+        <thead><tr><th data-i18n="th_agent">Agent</th><th data-i18n="th_kind">Kind</th><th data-i18n="th_design">Design / 80</th><th data-i18n="th_total">Total / 100</th><th data-i18n="th_tier">Tier</th></tr></thead>
         <tbody id="v-tbody"></tbody>
       </table>
     </div>
   </section>
 
   <footer>
-    MIT License · Built by <a href="https://github.com/Dominic-DK" target="_blank" rel="noopener">Dominic-DK</a> ·
+    MIT License · <a href="https://github.com/Dominic-DK" target="_blank" rel="noopener">Dominic-DK</a> ·
     <a href="https://github.com/Dominic-DK/foundry-doctor" target="_blank" rel="noopener">Repository</a> ·
-    <a href="./demo-dashboard-nda.html">Live 50-Agent NDA Demo</a>
+    <a class="demo-link" href="./demo-dashboard-nda.html?lang=en" data-i18n="nav_demo">Live NDA Demo</a>
   </footer>
 </div>
 
@@ -168,12 +176,19 @@ const CMDS = {
   gemini: "gemini extensions install https://github.com/Dominic-DK/foundry-doctor"
 };
 
+const README_URLS = {
+  en: "https://github.com/Dominic-DK/foundry-doctor#readme",
+  ko: "https://github.com/Dominic-DK/foundry-doctor/blob/main/README.ko.md",
+  ja: "https://github.com/Dominic-DK/foundry-doctor/blob/main/README.ja.md",
+  zh: "https://github.com/Dominic-DK/foundry-doctor/blob/main/README.zh-CN.md"
+};
+
 const I18N = {
   en: {
-    toggle: "한국어", nav_demo: "Live NDA Demo",
+    nav_demo: "Live NDA Demo",
     hero_title: "One-Shot Agent Build, 5-Axis Audit & Auto-Cure Plugin",
     hero_lead: "Unifies agent-foundry and agent-doctor into one Python 3.9+ stdlib polyglot plugin for Claude Code, OpenAI Codex, Google Antigravity, and Gemini CLI. No roleplay theater — disjoint ownership, cross-family critique, deterministic 5-axis gating, and NDA-safe dashboards.",
-    cta_demo: "Open Live 50-Agent NDA Dashboard", cta_docs: "Read Docs (EN · KO · JA · ZH)",
+    cta_demo: "Open Live 50-Agent NDA Dashboard", cta_docs: "Read Docs (English)",
     card_caption: "Real dual-Mac 50-agent fleet audit card (verified 0 path/repo/secret leaks).",
     loop_title: "Closed-Loop Engineering Pipeline",
     s1_t: "Decompose & Scaffold", s1_d: "Disjoint owned paths, cross-family critics, contract tests, and hygiene files ready for 80/80 design score.",
@@ -181,17 +196,21 @@ const I18N = {
     s3_t: "Non-Destructive Fix", s3_d: "Repairs missing tests, contracts, and specs safely or generates repair blueprints with Before -> After deltas.",
     s4_t: "Hardened Runtime", s4_d: "Cross-family auth failover, host pre-critic verification, SIGSEGV circuit breaker, and multi-machine fleet merge.",
     bench_title: "Verified Bottom-Up Evidence",
-    k1_l: "Fault-Injection Repair (crew-desk)", k2_l: "Dual-Mac Merged Fleet", k3_l: "Freshly Forged Team Design", k4_l: "External Dependencies",
-    install_title: "Install on Your Runtime",
+    k1_l: "Fault-Injection Repair (crew-desk)", k1_s: "0/6 -> 6/6 fault survival",
+    k2_l: "Dual-Mac Merged Fleet", k2_v: "50 Agents", k2_s: "84.2 / 100 (Tier A · 0 NDA leaks)",
+    k3_l: "Freshly Forged Team Design", k3_s: "Maturity honestly starts at 0.0",
+    k4_l: "External Dependencies", k4_v: "0 Packages", k4_s: "Python 3.9+ stdlib · 30/30 tests",
+    install_title: "Install on Your Runtime", copy_btn: "Copy", copied: "Copied!",
     viewer_title: "Browser-Only Local Viewer (Zero Server Upload)",
     viewer_desc: "Drop any locally generated audit-nda.json or audit.json here to inspect summary KPIs and top agents entirely inside your browser memory.",
-    drop_hint: "Drag & drop audit-nda.json here or click to select"
+    drop_hint: "Drag & drop audit-nda.json here or click to select",
+    th_agent: "Agent", th_kind: "Kind", th_design: "Design / 80", th_total: "Total / 100", th_tier: "Tier"
   },
   ko: {
-    toggle: "English", nav_demo: "NDA 라이브 데모",
+    nav_demo: "NDA 라이브 데모",
     hero_title: "원큐 에이전트 제작 · 5축 진단 · 비파괴 수리 통합 플러그인",
     hero_lead: "agent-foundry와 agent-doctor를 Python 3.9+ 표준 라이브러리 단일 패키지로 묶어 Claude Code, OpenAI Codex, Google Antigravity, Gemini CLI 네 런타임에서 동시에 동작합니다. 가상 회사 역할극 대신 배타적 파일 소유권, 이종 모델 교차 비평, 결정론 5축 게이트, NDA 안전 대시보드에 집중합니다.",
-    cta_demo: "50개 에이전트 NDA 라이브 대시보드 열기", cta_docs: "문서 보기 (영·한·일·중)",
+    cta_demo: "50개 에이전트 NDA 라이브 대시보드 열기", cta_docs: "문서 보기 (한국어)",
     card_caption: "집·회사 듀얼 맥북 50개 실전 에이전트 통합 결과 카드 (경로·저장소·시크릿 누출 0건 검증).",
     loop_title: "닫힌 엔지니어링 파이프라인",
     s1_t: "분해 · 스캐폴딩", s1_d: "배타적 소유 경로, 타 모델 패밀리 비평가, 단위 계약 테스트와 위생 파일을 생성해 설계 80/80을 바로 검증합니다.",
@@ -199,25 +218,90 @@ const I18N = {
     s3_t: "비파괴 자동 수리", s3_d: "기존 로직을 해치지 않고 누락된 테스트·계약·섹션을 보강하거나 수리 블루프린트를 만들어 전후 점수 변화를 증명합니다.",
     s4_t: "실전 안정화 런타임", s4_d: "OAuth 만료 시 이종 패밀리 페일오버, 호스트 사전 검증 스냅샷, SIGSEGV 서킷 브레이커, 다중 머신 병합을 지원합니다.",
     bench_title: "실전 바텀업 검증 지표",
-    k1_l: "장애 주입 수리 (crew-desk)", k2_l: "듀얼 맥북 통합 플릿", k3_l: "신규 생성 팀 설계 점수", k4_l: "외부 패키지 의존성",
-    install_title: "런타임별 원라인 설치",
+    k1_l: "장애 주입 수리 (crew-desk)", k1_s: "장애 생존율 0/6 -> 6/6",
+    k2_l: "듀얼 맥북 통합 플릿", k2_v: "50개 에이전트", k2_s: "84.2 / 100 (Tier A · NDA 누출 0건)",
+    k3_l: "신규 생성 팀 설계 점수", k3_s: "실사용 성숙도는 초기 0.0으로 정직 표기",
+    k4_l: "외부 패키지 의존성", k4_v: "0개", k4_s: "Python 3.9+ 표준 라이브러리 · 테스트 30/30",
+    install_title: "런타임별 원라인 설치", copy_btn: "복사", copied: "복사됨!",
     viewer_title: "브라우저 로컬 뷰어 (서버 전송 없음)",
     viewer_desc: "로컬에서 생성한 audit-nda.json 또는 audit.json 파일을 아래에 드래그하면 브라우저 메모리에서만 요약 지표와 상위 에이전트를 렌더링합니다.",
-    drop_hint: "audit-nda.json 파일을 여기에 드래그하거나 클릭해 선택하세요"
+    drop_hint: "audit-nda.json 파일을 여기에 드래그하거나 클릭해 선택하세요",
+    th_agent: "에이전트", th_kind: "유형", th_design: "설계 / 80", th_total: "총점 / 100", th_tier: "등급"
+  },
+  ja: {
+    nav_demo: "NDA ライブデモ",
+    hero_title: "ワンショット構築・5軸監査・非破壊修復 統合プラグイン",
+    hero_lead: "agent-foundry と agent-doctor を Python 3.9+ 標準ライブラリのみの単一プラグインに統合し、Claude Code・OpenAI Codex・Google Antigravity・Gemini CLI の4ランタイムで動作します。仮想会社のロールプレイではなく、排他的ファイル所有権、異種モデル間レビュー、決定論的5軸ゲート、NDA対応ダッシュボードに徹しています。",
+    cta_demo: "50エージェント NDA ライブダッシュボードを開く", cta_docs: "ドキュメントを読む (日本語)",
+    card_caption: "2台のMac実稼働50エージェント統合監査カード（パス・リポジトリ・秘密情報漏洩0件検証済み）。",
+    loop_title: "閉ループ・エンジニアリングパイプライン",
+    s1_t: "分解・スキャフォールド", s1_d: "排他的所有パス、異種モデルレビュアー、契約テスト、衛生ファイルを生成し設計80/80を即検証します。",
+    s2_t: "5軸監査・NDAゲート", s2_d: "設計品質80点と運用成熟度20点を明確に分離し、ホワイトリスト検証済みのNDAダッシュボードを出力します。",
+    s3_t: "非破壊自動修復", s3_d: "既存ロジックを壊さず不足テスト・契約・仕様を補完、または修復ブループリントを生成し前後差分を証明します。",
+    s4_t: "実運用ハードニング", s4_d: "OAuth期限切れ時の異種フェイルオーバー、ホスト事前検証スナップショット、SIGSEGVサーキットブレーカー、複数端末統合に対応。",
+    bench_title: "ボトムアップ実測エビデンス",
+    k1_l: "障害注入修復 (crew-desk)", k1_s: "障害生存率 0/6 -> 6/6",
+    k2_l: "デュアルMac統合フリート", k2_v: "50 エージェント", k2_s: "84.2 / 100 (Tier A · NDA漏洩0件)",
+    k3_l: "新規生成チーム設計スコア", k3_s: "運用成熟度は初期0.0と正直に表示",
+    k4_l: "外部パッケージ依存", k4_v: "0 個", k4_s: "Python 3.9+ 標準ライブラリ · 30/30 テスト通過",
+    install_title: "ランタイム別インストール", copy_btn: "コピー", copied: "コピー完了!",
+    viewer_title: "ブラウザ完結ローカルビューア（サーバー送信なし）",
+    viewer_desc: "ローカルで生成した audit-nda.json または audit.json をドロップすると、ブラウザメモリ内だけで要約指標とエージェント一覧を描画します。",
+    drop_hint: "audit-nda.json をここにドラッグ＆ドロップ、またはクリックして選択",
+    th_agent: "エージェント", th_kind: "種別", th_design: "設計 / 80", th_total: "合計 / 100", th_tier: "ランク"
+  },
+  zh: {
+    nav_demo: "在线 NDA 演示",
+    hero_title: "一站式智能体构建 · 五轴审计 · 无损修复统一插件",
+    hero_lead: "将 agent-foundry 与 agent-doctor 整合为基于 Python 3.9+ 标准库的零依赖多运行时插件，同时支持 Claude Code、OpenAI Codex、Google Antigravity 与 Gemini CLI。拒绝虚拟公司角色扮演，专注互斥路径所有权、跨模型家族评审、确定性五轴门禁与 NDA 安全仪表板。",
+    cta_demo: "打开 50 智能体 NDA 实时仪表板", cta_docs: "阅读文档 (简体中文)",
+    card_caption: "双 Mac 50 个实战智能体合并审计卡片（已通过路径、仓库名与密钥零泄露校验）。",
+    loop_title: "闭环工程流水线",
+    s1_t: "拆解 · 脚手架", s1_d: "自动分配互斥写入路径、跨模型评审员、契约测试与卫生文件，开箱即验证 80/80 设计满分。",
+    s2_t: "五轴审计 · NDA 门禁", s2_d: "如实拆分 80 分设计就绪度与 20 分运行成熟度，并导出白名单校验的匿名 NDA 仪表板。",
+    s3_t: "无损自动修复", s3_d: "不破坏现有业务逻辑，自动补全缺失测试与契约或生成修复蓝图，并输出 Before -> After 分数变化。",
+    s4_t: "生产级加固运行时", s4_d: "支持 OAuth 过期跨家族故障转移、宿主机预评审测试快照、SIGSEGV 熔断器以及多机舰队合并。",
+    bench_title: "自底向上实测数据",
+    k1_l: "故障注入修复 (crew-desk)", k1_s: "故障存活率 0/6 -> 6/6",
+    k2_l: "双 Mac 合并舰队", k2_v: "50 个智能体", k2_s: "84.2 / 100 (Tier A · NDA 零泄露)",
+    k3_l: "新建团队设计分", k3_s: "运行成熟度初始如实记为 0.0",
+    k4_l: "外部依赖包", k4_v: "0 个", k4_s: "Python 3.9+ 标准库 · 30/30 测试通过",
+    install_title: "按运行时一键安装", copy_btn: "复制", copied: "已复制!",
+    viewer_title: "纯浏览器本地查看器（零服务器上传）",
+    viewer_desc: "将本地生成的 audit-nda.json 或 audit.json 拖入下方，即可完全在浏览器内存中渲染核心指标与智能体列表。",
+    drop_hint: "将 audit-nda.json 拖放至此处或点击选择",
+    th_agent: "智能体", th_kind: "类型", th_design: "设计 / 80", th_total: "总分 / 100", th_tier: "等级"
   }
 };
 
-let lang = "en";
-const langBtn = document.getElementById("lang-toggle");
-langBtn.addEventListener("click", () => {
-  lang = lang === "en" ? "ko" : "en";
-  langBtn.textContent = I18N[lang].toggle;
-  document.documentElement.lang = lang;
+function detectLang() {
+  const qs = new URLSearchParams(location.search).get("lang");
+  if (qs && I18N[qs]) return qs;
+  const saved = localStorage.getItem("fd_lang");
+  if (saved && I18N[saved]) return saved;
+  const nav = (navigator.language || "en").toLowerCase();
+  if (nav.startsWith("ko")) return "ko";
+  if (nav.startsWith("ja")) return "ja";
+  if (nav.startsWith("zh")) return "zh";
+  return "en";
+}
+
+let lang = detectLang();
+function applyLang(next) {
+  lang = I18N[next] ? next : "en";
+  localStorage.setItem("fd_lang", lang);
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+  document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const k = el.getAttribute("data-i18n");
     if (I18N[lang][k]) el.textContent = I18N[lang][k];
   });
-});
+  document.querySelectorAll(".demo-link").forEach((a) => { a.href = "./demo-dashboard-nda.html?lang=" + lang; });
+  const rlink = document.getElementById("readme-link");
+  if (rlink) rlink.href = README_URLS[lang] || README_URLS.en;
+}
+document.querySelectorAll(".lang-btn").forEach((b) => b.addEventListener("click", () => applyLang(b.dataset.lang)));
+applyLang(lang);
 
 const pre = document.getElementById("install-code");
 document.querySelectorAll("#rt-tabs .tab").forEach((btn) => {
@@ -231,8 +315,8 @@ document.querySelectorAll("#rt-tabs .tab").forEach((btn) => {
 document.getElementById("copy-install").addEventListener("click", async (e) => {
   try {
     await navigator.clipboard.writeText(pre.textContent);
-    e.target.textContent = "Copied!";
-    setTimeout(() => { e.target.textContent = "Copy"; }, 1400);
+    e.target.textContent = I18N[lang].copied;
+    setTimeout(() => { e.target.textContent = I18N[lang].copy_btn; }, 1400);
   } catch (_) {}
 });
 

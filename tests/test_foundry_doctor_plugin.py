@@ -12,9 +12,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from agent_foundry.assembler_bridge import _render_six_field_packet
+from agent_foundry.blueprint import load_and_validate_blueprint
+from agent_foundry.runner import execute_plan
 from foundry_doctor.installer import install_runtimes, install_status
 from foundry_doctor.mcp_server import handle_rpc_message
-from foundry_doctor.pipeline import ForgeConfig, audit_pipeline, cure_pipeline, forge_pipeline
+from foundry_doctor.pipeline import ForgeConfig, audit_pipeline, cure_pipeline, forge_pipeline, merge_pipeline
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GUARD_HOOK = REPO_ROOT / "hooks" / "guard_hook.py"
@@ -228,9 +231,10 @@ class TestFoundryDoctorPlugin(unittest.TestCase):
             *sorted((REPO_ROOT / "commands").glob("*.md")),
             *sorted((REPO_ROOT / "agents").glob("*.md")),
         ]
+        local_user_re = re.compile(r"/Users/(?:dk|dominic)\b")
         for doc in md_docs:
             txt = doc.read_text(encoding="utf-8")
-            self.assertNotIn("/Users/dk", txt, f"Hardcoded local path in {doc}")
+            self.assertIsNone(local_user_re.search(txt), f"Hardcoded local path in {doc}")
             self.assertIsNone(SECRET_RE.search(txt), f"Secret leak in {doc}")
             self.assertNotIn("~", _strip_code_spans(txt), f"Prose tilde found in {doc}")
 
@@ -251,6 +255,388 @@ class TestFoundryDoctorPlugin(unittest.TestCase):
             st = install_status(fake_home)
             self.assertFalse(st["antigravity_plugin"])
             self.assertFalse(st["codex_marketplace_entry"])
+
+    def test_packet_bounds_disambiguation(self) -> None:
+        plan, _ = load_and_validate_blueprint(REPO_ROOT / "examples" / "parallel_refactor_plan.json", strict=True)
+        pkt = _render_six_field_packet(plan, plan["stages"][0], plan["agents"][0])
+        self.assertIn("Worker Spawn Session Bounds", pkt)
+        self.assertIn("NOT target application code constants", pkt)
+
+    def test_runner_auth_failover_and_host_verification_snapshot(self) -> None:
+        mock_assemble = r'''#!/usr/bin/env python3
+import argparse, json, sys
+from pathlib import Path
+
+cmd = sys.argv[1]
+if cmd == "run":
+    p = argparse.ArgumentParser()
+    p.add_argument("--backend")
+    p.add_argument("--model", default="")
+    p.add_argument("--effort", default="high")
+    p.add_argument("--mode")
+    p.add_argument("--workspace")
+    p.add_argument("--prompt-file")
+    p.add_argument("--output-dir")
+    p.add_argument("--ledger")
+    p.add_argument("--timeout", default="300")
+    p.add_argument("--max-budget-usd", default=None)
+    p.add_argument("--owned-path", action="append", default=[])
+    p.add_argument("--context-file", action="append", default=[])
+    p.add_argument("--critic-of", default=None)
+    p.add_argument("--result-format", default="text")
+    args = p.parse_args(sys.argv[2:])
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    if args.mode == "write":
+        ws = Path(args.workspace)
+        (ws / "mod.py").write_text("VALUE = 42\n", encoding="utf-8")
+        rep = {"status": "completed", "mode": "write", "backend": args.backend, "applied_files": ["mod.py"]}
+        (out / "report.json").write_text(json.dumps(rep), encoding="utf-8")
+        sys.exit(0)
+    # Critic: simulate 401 OAuth expiry on claude, pass on agy failover!
+    if args.backend == "claude":
+        rep = {"status": "failed", "mode": "read-only", "backend": "claude", "error_excerpt": "401 OAuth access token has expired"}
+        (out / "report.json").write_text(json.dumps(rep), encoding="utf-8")
+        sys.stderr.write("401 OAuth access token has expired\n")
+        sys.exit(1)
+    # Verify host_verification.md was passed as a context file to critic!
+    has_hv = any(Path(cf).name == "host_verification.md" for cf in args.context_file)
+    rep = {
+        "status": "completed",
+        "mode": "read-only",
+        "backend": args.backend,
+        "has_host_verification_context": has_hv,
+        "structured_output": {"verdict": "pass" if has_hv else "fail", "findings": []},
+    }
+    (out / "report.json").write_text(json.dumps(rep), encoding="utf-8")
+    sys.exit(0)
+elif cmd == "gate":
+    p = argparse.ArgumentParser()
+    p.add_argument("--builder")
+    p.add_argument("--critic")
+    args = p.parse_args(sys.argv[2:])
+    crep = json.loads((Path(args.critic) / "report.json").read_text(encoding="utf-8"))
+    verdict = crep.get("structured_output", {}).get("verdict", "fail")
+    print(json.dumps({"gate": "pass" if verdict == "pass" else "fail"}))
+    sys.exit(0 if verdict == "pass" else 1)
+'''
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ws = root / "ws"
+            ws.mkdir()
+            assemble_py = root / "mock_assemble.py"
+            assemble_py.write_text(mock_assemble, encoding="utf-8")
+            plan = {
+                "schema_version": "agent-foundry/v1",
+                "project_name": "failover-test",
+                "project_slug": "failover-test",
+                "domain": "test",
+                "goal": "Test auth failover and host verification snapshot",
+                "team_pattern": "generator-critic",
+                "execution_mode": "subagent-delegation",
+                "gear": "ephemeral",
+                "workspace_root": str(ws),
+                "shared_contracts": [],
+                "agents": [
+                    {
+                        "id": "b1",
+                        "role_title": "Builder",
+                        "summary": "Write mod.py",
+                        "archetype": "minimalist-loop",
+                        "kind": "active-subagent",
+                        "backend": "codex-exec",
+                        "model": "gpt-5.4",
+                        "family": "openai",
+                        "effort": "high",
+                        "mode": "write",
+                        "owned_paths": ["mod.py"],
+                        "skill_ids": ["scoped-builder"],
+                        "critic_of": None,
+                        "io_contract": {"input_schema": "task", "output_schema": "json", "artifact_pattern": "_workspace/b1.md"},
+                        "bounds": {"timeout_sec": 120, "max_steps": 10, "max_budget_usd": 1.0, "forbidden_actions": ["no leak"]},
+                        "observability": {"log_path": "_workspace/b1.jsonl", "recovery_policy": "retry once"},
+                        "verification_commands": ["python3 -c \"import mod; assert mod.VALUE == 42\""],
+                        "has_unit_test": True,
+                    },
+                    {
+                        "id": "c1",
+                        "role_title": "Critic",
+                        "summary": "Review mod.py",
+                        "archetype": "harness-architect",
+                        "kind": "active-subagent",
+                        "backend": "claude",
+                        "model": "sonnet",
+                        "family": "anthropic",
+                        "effort": "high",
+                        "mode": "read-only",
+                        "owned_paths": [],
+                        "skill_ids": ["cross-critic"],
+                        "critic_of": "b1",
+                        "io_contract": {"input_schema": "diff", "output_schema": "review-json", "artifact_pattern": "_workspace/c1.json"},
+                        "bounds": {"timeout_sec": 120, "max_steps": 10, "max_budget_usd": 1.0, "forbidden_actions": ["read only"]},
+                        "observability": {"log_path": "_workspace/c1.jsonl", "recovery_policy": "fail closed"},
+                        "verification_commands": ["python3 -c \"print('ok')\""],
+                        "has_unit_test": True,
+                    },
+                ],
+                "skills": [
+                    {"id": "scoped-builder", "description": "build", "principles": [], "steps": ["build"], "triggers": {"should_trigger": ["b"], "near_miss_do_not_trigger": ["x"]}},
+                    {"id": "cross-critic", "description": "critic", "principles": [], "steps": ["critic"], "triggers": {"should_trigger": ["c"], "near_miss_do_not_trigger": ["x"]}},
+                ],
+                "stages": [
+                    {"id": "s1", "name": "build", "execution_mode": "subagent-delegation", "parallel": False, "agent_ids": ["b1"]},
+                    {"id": "s2", "name": "critic", "execution_mode": "subagent-delegation", "parallel": False, "agent_ids": ["c1"]},
+                ],
+                "evolution_history": [],
+            }
+            fake_preflight = {
+                "backends": [
+                    {"backend": "claude", "family": "anthropic", "default_model": "sonnet", "healthy": True},
+                    {"backend": "codex-exec", "family": "openai", "default_model": "gpt-5.4", "healthy": True},
+                    {"backend": "agy", "family": "google", "default_model": "gemini-4-carbon-high", "healthy": True},
+                ]
+            }
+            summary = execute_plan(
+                plan,
+                ws,
+                root / "run",
+                dry_run=False,
+                max_retries=1,
+                assemble_script=assemble_py,
+                allow_failover=True,
+                run_host_verification=True,
+                preflight=fake_preflight,
+            )
+            self.assertEqual(summary["status"], "passed")
+            critic_exec = [e for e in summary["executions"] if e["agent_id"] == "c1"][0]
+            self.assertEqual(critic_exec["backend"], "agy")
+            self.assertEqual(critic_exec["family"], "google")
+            self.assertIn("failover_from", critic_exec)
+            self.assertTrue((root / "run" / "runs" / "b1" / "host_verification.md").is_file())
+
+    def test_runner_sandbox_crash_circuit_breaker_stops_retries(self) -> None:
+        mock_assemble = r'''#!/usr/bin/env python3
+import argparse, json, sys
+from pathlib import Path
+
+cmd = sys.argv[1]
+if cmd == "run":
+    p = argparse.ArgumentParser()
+    p.add_argument("--backend")
+    p.add_argument("--model", default="")
+    p.add_argument("--effort", default="high")
+    p.add_argument("--mode")
+    p.add_argument("--workspace")
+    p.add_argument("--prompt-file")
+    p.add_argument("--output-dir")
+    p.add_argument("--ledger")
+    p.add_argument("--timeout", default="300")
+    p.add_argument("--max-budget-usd", default=None)
+    p.add_argument("--owned-path", action="append", default=[])
+    p.add_argument("--context-file", action="append", default=[])
+    p.add_argument("--critic-of", default=None)
+    p.add_argument("--result-format", default="text")
+    args = p.parse_args(sys.argv[2:])
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    if args.mode == "write":
+        rep = {"status": "completed", "mode": "write", "backend": args.backend, "applied_files": ["render.py"]}
+    else:
+        rep = {
+            "status": "completed",
+            "mode": "read-only",
+            "backend": args.backend,
+            "structured_output": {
+                "verdict": "needs_changes",
+                "findings": [
+                    {
+                        "severity": "critical",
+                        "category": "environment",
+                        "file": "render.py",
+                        "title": "Blender crashed with SIGSEGV",
+                        "evidence": "returncode: -11 inside sandbox",
+                    }
+                ],
+            },
+        }
+    (out / "report.json").write_text(json.dumps(rep), encoding="utf-8")
+    sys.exit(0)
+elif cmd == "gate":
+    print(json.dumps({"gate": "fail"}))
+    sys.exit(1)
+'''
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ws = root / "ws"
+            ws.mkdir()
+            assemble_py = root / "mock_assemble.py"
+            assemble_py.write_text(mock_assemble, encoding="utf-8")
+            plan = {
+                "schema_version": "agent-foundry/v1",
+                "project_name": "cb-test",
+                "project_slug": "cb-test",
+                "domain": "test",
+                "goal": "Test circuit breaker on SIGSEGV",
+                "team_pattern": "generator-critic",
+                "execution_mode": "subagent-delegation",
+                "gear": "ephemeral",
+                "workspace_root": str(ws),
+                "shared_contracts": [],
+                "agents": [
+                    {
+                        "id": "b1",
+                        "role_title": "Builder",
+                        "summary": "Render 3D",
+                        "archetype": "minimalist-loop",
+                        "kind": "active-subagent",
+                        "backend": "codex-exec",
+                        "model": "gpt-5.4",
+                        "family": "openai",
+                        "effort": "high",
+                        "mode": "write",
+                        "owned_paths": ["render.py"],
+                        "skill_ids": ["scoped-builder"],
+                        "critic_of": None,
+                        "io_contract": {"input_schema": "task", "output_schema": "json", "artifact_pattern": "_workspace/b1.md"},
+                        "bounds": {"timeout_sec": 120, "max_steps": 10, "max_budget_usd": 1.0, "forbidden_actions": ["no leak"]},
+                        "observability": {"log_path": "_workspace/b1.jsonl", "recovery_policy": "escalate"},
+                        "verification_commands": ["true"],
+                        "has_unit_test": True,
+                    },
+                    {
+                        "id": "c1",
+                        "role_title": "Critic",
+                        "summary": "Review render",
+                        "archetype": "harness-architect",
+                        "kind": "active-subagent",
+                        "backend": "claude",
+                        "model": "sonnet",
+                        "family": "anthropic",
+                        "effort": "high",
+                        "mode": "read-only",
+                        "owned_paths": [],
+                        "skill_ids": ["cross-critic"],
+                        "critic_of": "b1",
+                        "io_contract": {"input_schema": "diff", "output_schema": "review-json", "artifact_pattern": "_workspace/c1.json"},
+                        "bounds": {"timeout_sec": 120, "max_steps": 10, "max_budget_usd": 1.0, "forbidden_actions": ["read only"]},
+                        "observability": {"log_path": "_workspace/c1.jsonl", "recovery_policy": "fail closed"},
+                        "verification_commands": ["true"],
+                        "has_unit_test": True,
+                    },
+                ],
+                "skills": [
+                    {"id": "scoped-builder", "description": "build", "principles": [], "steps": ["build"], "triggers": {"should_trigger": ["b"], "near_miss_do_not_trigger": ["x"]}},
+                    {"id": "cross-critic", "description": "critic", "principles": [], "steps": ["critic"], "triggers": {"should_trigger": ["c"], "near_miss_do_not_trigger": ["x"]}},
+                ],
+                "stages": [
+                    {"id": "s1", "name": "build", "execution_mode": "subagent-delegation", "parallel": False, "agent_ids": ["b1"]},
+                    {"id": "s2", "name": "critic", "execution_mode": "subagent-delegation", "parallel": False, "agent_ids": ["c1"]},
+                ],
+                "evolution_history": [],
+            }
+            summary = execute_plan(plan, ws, root / "run", dry_run=False, max_retries=2, assemble_script=assemble_py, run_host_verification=False)
+            self.assertEqual(summary["status"], "failed")
+            self.assertEqual(summary["gates"][0]["attempts"], 1)
+            self.assertEqual(summary["gates"][0]["circuit_breaker"], "environment_sandbox_crash")
+
+    def test_merge_pipeline_deduplicates_shared_repo_and_keeps_per_machine_daemons(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            shared_cand = {
+                "candidate_id": "shared-repo::agent.py",
+                "repo_name": "shared-repo",
+                "repo_root_commit": "abc1234",
+                "repo_is_fork_hint": False,
+                "repo_has_readme": True,
+                "repo_has_env_example": True,
+                "rel_path": "agent.py",
+                "agent_name": "shared-agent",
+                "kind": "code-agent",
+                "bucket_hint": "agent",
+                "lines": 120,
+                "content_hash": "h1",
+                "spawn_count": 3,
+                "signals": {
+                    "schema_contract": True,
+                    "execution_bounds": True,
+                    "safety_guardrails": True,
+                    "observability": True,
+                    "error_handling": True,
+                    "secret_suspect": False,
+                },
+                "has_unit_test": True,
+                "file_git": {"commits": 5, "commits_30d": 3, "last_commit": "2026-12-15T00:00:00+00:00"},
+                "snippet": "class SharedAgent: pass",
+            }
+            home_snap = {
+                "machine": {"label": "home-mac", "os": "Darwin", "arch": "arm64"},
+                "repos_scanned_count": 1,
+                "home_ecosystem": {"present_ecosystems": ["claude", "codex"], "skills_count": 5, "hooks_count": 2, "mcp_configs": 1, "session_logs_count": 10},
+                "candidates": [
+                    dict(shared_cand, source_machine="home-mac"),
+                    {
+                        "candidate_id": "LaunchAgents (home-mac)::Library/LaunchAgents/com.home.bot.plist",
+                        "repo_name": "LaunchAgents (home-mac)",
+                        "repo_root_commit": None,
+                        "repo_is_fork_hint": False,
+                        "repo_has_readme": True,
+                        "repo_has_env_example": True,
+                        "rel_path": "Library/LaunchAgents/com.home.bot.plist",
+                        "agent_name": "com.home.bot",
+                        "kind": "daemon-agent",
+                        "bucket_hint": "agent",
+                        "lines": 30,
+                        "content_hash": "d1",
+                        "spawn_count": 0,
+                        "signals": {},
+                        "daemon_spec": {"is_loaded": True, "is_disabled": False, "has_bounds": True, "has_log": True},
+                        "has_unit_test": False,
+                        "file_git": {},
+                        "snippet": "plist",
+                        "source_machine": "home-mac",
+                    },
+                ],
+            }
+            work_snap = {
+                "machine": {"label": "work-mac", "os": "Darwin", "arch": "arm64"},
+                "repos_scanned_count": 1,
+                "home_ecosystem": {"present_ecosystems": ["claude", "gemini"], "skills_count": 7, "hooks_count": 3, "mcp_configs": 2, "session_logs_count": 15},
+                "candidates": [
+                    dict(shared_cand, source_machine="work-mac"),
+                    {
+                        "candidate_id": "LaunchAgents (work-mac)::Library/LaunchAgents/com.work.bot.plist",
+                        "repo_name": "LaunchAgents (work-mac)",
+                        "repo_root_commit": None,
+                        "repo_is_fork_hint": False,
+                        "repo_has_readme": True,
+                        "repo_has_env_example": True,
+                        "rel_path": "Library/LaunchAgents/com.work.bot.plist",
+                        "agent_name": "com.work.bot",
+                        "kind": "daemon-agent",
+                        "bucket_hint": "agent",
+                        "lines": 30,
+                        "content_hash": "d2",
+                        "spawn_count": 0,
+                        "signals": {},
+                        "daemon_spec": {"is_loaded": True, "is_disabled": False, "has_bounds": True, "has_log": True},
+                        "has_unit_test": False,
+                        "file_git": {},
+                        "snippet": "plist",
+                        "source_machine": "work-mac",
+                    },
+                ],
+            }
+            f1 = root / "home.json"
+            f2 = root / "work.json"
+            f1.write_text(json.dumps(home_snap), encoding="utf-8")
+            f2.write_text(json.dumps(work_snap), encoding="utf-8")
+
+            res = merge_pipeline([f1, f2], out_dir=root / "merged", include_drafts=False)
+            self.assertEqual(sorted(res["machines"]), ["home-mac", "work-mac"])
+            names = sorted(a["agent_name"] for a in res["agent_scores"])
+            # Shared repo deduplicated to 1, both per-machine daemons preserved -> 3 total!
+            self.assertEqual(names, ["com.home.bot", "com.work.bot", "shared-agent"])
+            self.assertTrue(Path(res["artifacts"]["dashboard_nda"]).is_file())
 
 
 if __name__ == "__main__":

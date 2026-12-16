@@ -4,8 +4,10 @@
 
 ## 핵심 명령
 
+- 사전 인증·런타임 점검: `foundry-doctor preflight`
 - 원큐 제작·검증: `foundry-doctor forge "<작업 의도>" --workspace <폴더> --offline`
 - 5축 진단·처방: `foundry-doctor audit --root <폴더> --out <결과폴더>`
+- 다중 머신 플릿 병합: `foundry-doctor merge home.json work.json --out <결과폴더>`
 - 비파괴 수리·전후 검증: `foundry-doctor cure --workspace <폴더> --mode scaffold`
 - 선택적 MCP 서버 실행: `foundry-doctor mcp`
 

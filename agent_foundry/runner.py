@@ -6,8 +6,12 @@ import concurrent.futures
 import datetime as dt
 import json
 import logging
+import os
+import re
+import shlex
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -18,6 +22,14 @@ from .registry import DEFAULT_LIBRARY_ROOT, resolve_skill_file
 from .telemetry import new_trace_id, record_audit_event
 
 logger = logging.getLogger("agent_foundry.runner")
+
+FAILOVER_PATTERNS = re.compile(
+    r"(?i)(401|oauth|token has expired|unauthorized|not logged in|quota exceeded|rate[ _-]?limit|command not found|enoent)"
+)
+SANDBOX_CRASH_PATTERNS = re.compile(
+    r"(?i)(sigsegv|returncode\s*[:=]\s*-11|returncode\s+-11|metal\s+device|windowserver|operation not permitted.{0,40}(gpu|metal|keychain|device))"
+)
+SAFE_HOST_VERIFY_PREFIXES = ("python", "python3", "pytest", "node", "npm test")
 
 
 def _record_run_event(
@@ -158,6 +170,131 @@ def _extract_critic_findings(critic_dir: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _is_failover_trigger(result: dict[str, Any], rep: dict[str, Any]) -> str | None:
+    if result.get("returncode", 0) == 0:
+        return None
+    blob = " ".join(
+        str(x or "")
+        for x in (
+            result.get("stderr"),
+            rep.get("error_excerpt"),
+            rep.get("stderr_excerpt"),
+            rep.get("failure_class"),
+        )
+    )
+    m = FAILOVER_PATTERNS.search(blob)
+    return m.group(0) if m else None
+
+
+def _run_host_verification(agent: dict[str, Any], workspace: Path, out_dir: Path) -> dict[str, Any] | None:
+    cmds = [str(c).strip() for c in agent.get("verification_commands") or [] if str(c).strip()]
+    safe_cmds = [c for c in cmds if any(c.startswith(pfx) for pfx in SAFE_HOST_VERIFY_PREFIXES)]
+    if not safe_cmds:
+        return None
+    records: list[dict[str, Any]] = []
+    env = dict(os.environ)
+    tmp_dir = out_dir / ".host_tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    env["TMPDIR"] = str(tmp_dir)
+    for cmd_str in safe_cmds[:3]:
+        t0 = time.monotonic()
+        try:
+            argv = shlex.split(cmd_str)
+            if argv and argv[0] in ("python", "python3"):
+                argv[0] = sys.executable
+            proc = subprocess.run(
+                argv,
+                cwd=str(workspace),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            records.append({
+                "command": cmd_str,
+                "returncode": proc.returncode,
+                "duration_sec": round(time.monotonic() - t0, 2),
+                "stdout_tail": "\n".join(proc.stdout.strip().splitlines()[-15:]),
+                "stderr_tail": "\n".join(proc.stderr.strip().splitlines()[-15:]),
+            })
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            records.append({
+                "command": cmd_str,
+                "returncode": -1,
+                "duration_sec": round(time.monotonic() - t0, 2),
+                "stdout_tail": "",
+                "stderr_tail": str(exc),
+            })
+
+    summary = {
+        "agent_id": agent["id"],
+        "all_passed": all(r["returncode"] == 0 for r in records),
+        "checks": records,
+    }
+    (out_dir / "host_verification.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    md_lines = [
+        f"# Host Pre-Critic Verification Snapshot (`{agent['id']}`)",
+        "",
+        f"- All verification commands passed on host: `{summary['all_passed']}`",
+        "",
+    ]
+    for r in records:
+        md_lines.extend([
+            f"## `{r['command']}` (exit={r['returncode']}, {r['duration_sec']}s)",
+            "```text",
+            (r["stdout_tail"] + ("\n" + r["stderr_tail"] if r["stderr_tail"] else "")).strip() or "(no output)",
+            "```",
+            "",
+        ])
+    (out_dir / "host_verification.md").write_text("\n".join(md_lines), encoding="utf-8")
+    return summary
+
+
+def _blocking_finding_fingerprint(critic_dir: Path) -> set[tuple[str, str, str]]:
+    rep = _load_json_if_exists(critic_dir / "report.json") or {}
+    structured = rep.get("structured_output") if isinstance(rep.get("structured_output"), dict) else {}
+    out: set[tuple[str, str, str]] = set()
+    for f in structured.get("findings") or []:
+        if not isinstance(f, dict):
+            continue
+        sev = str(f.get("severity") or "major").strip().lower()
+        if sev in ("critical", "major", "high", "blocking"):
+            out.add((
+                str(f.get("file") or "").strip().lower(),
+                str(f.get("category") or "").strip().lower(),
+                str(f.get("title") or "").strip().lower(),
+            ))
+    return out
+
+
+def _detect_retry_circuit_breaker(
+    c_dir: Path,
+    prev_c_dir: Path | None,
+    last_builder_res: dict[str, Any] | None,
+    host_verif: dict[str, Any] | None,
+) -> tuple[str | None, str | None]:
+    rep = _load_json_if_exists(c_dir / "report.json") or {}
+    blob = json.dumps(rep.get("structured_output") or {}, ensure_ascii=False)
+    if host_verif:
+        blob += " " + json.dumps(host_verif, ensure_ascii=False)
+    if SANDBOX_CRASH_PATTERNS.search(blob):
+        return (
+            "environment_sandbox_crash",
+            "Sandbox/hardware crash detected (e.g. SIGSEGV/-11/GPU); run hardware-bound step on host outside sandbox.",
+        )
+    if prev_c_dir is not None:
+        cur_fp = _blocking_finding_fingerprint(c_dir)
+        prev_fp = _blocking_finding_fingerprint(prev_c_dir)
+        applied = (last_builder_res or {}).get("applied_files") or []
+        if cur_fp and cur_fp == prev_fp and not applied:
+            return (
+                "stalled_no_progress",
+                "Identical blocking findings with zero applied files on retry; stopping unproductive retry loop.",
+            )
+    return None, None
+
+
 def _spawn_one_agent(
     *,
     plan: dict[str, Any],
@@ -173,9 +310,15 @@ def _spawn_one_agent(
     dry_run: bool,
     audit_log_path: Path | None = None,
     trace_id: str | None = None,
+    allow_failover: bool = True,
+    run_host_verification: bool = True,
+    preflight: dict[str, Any] | None = None,
+    _is_failover: bool = False,
 ) -> dict[str, Any]:
     aid = agent["id"]
     suffix = f"_retry{attempt}" if attempt > 0 else ""
+    if _is_failover:
+        suffix += "_failover"
     out_dir = run_dir / "runs" / f"{aid}{suffix}"
     out_dir.mkdir(parents=True, exist_ok=True)
     packets_dir = run_dir / "packets"
@@ -197,13 +340,16 @@ def _spawn_one_agent(
     critic_target_dir: Path | None = None
     if agent.get("critic_of"):
         critic_target_dir = builder_dirs.get(agent["critic_of"])
-        # Attach builder's applied files so critic demonstrably observes every modified file
+        # Attach builder's applied files + host verification snapshot so critic observes real ground truth
         if critic_target_dir:
             brep = _load_json_if_exists(critic_target_dir / "report.json") or {}
             for rel in brep.get("applied_files") or brep.get("touched_files") or []:
                 fp = workspace / rel
                 if fp.exists() and fp.is_file() and fp not in context_files:
                     context_files.append(fp)
+            hv_md = critic_target_dir / "host_verification.md"
+            if hv_md.is_file() and hv_md not in context_files:
+                context_files.append(hv_md)
 
     cmd = _build_run_cmd(
         assemble_script=assemble_script,
@@ -272,6 +418,62 @@ def _spawn_one_agent(
             agent_id=aid, stage_id=stage["id"], attempt=attempt,
             status=result["status"], returncode=result["returncode"],
         )
+
+    # Automatic cross-family auth/quota failover (once per spawn)
+    failover_reason = _is_failover_trigger(result, rep)
+    if allow_failover and not _is_failover and failover_reason:
+        try:
+            from foundry_doctor.preflight import select_cross_family_fallback
+
+            fallback = select_cross_family_fallback(agent, plan, preflight=preflight)
+        except Exception:
+            fallback = None
+        if fallback:
+            if audit_log_path is not None and trace_id is not None:
+                _record_run_event(
+                    audit_log_path, trace_id, "agent_failover",
+                    agent_id=aid,
+                    from_backend=agent["backend"],
+                    to_backend=fallback["backend"],
+                    to_family=fallback["family"],
+                    reason=failover_reason,
+                )
+            cloned = dict(agent)
+            cloned["backend"] = fallback["backend"]
+            cloned["model"] = fallback["model"]
+            cloned["family"] = fallback["family"]
+            fb_res = _spawn_one_agent(
+                plan=plan,
+                stage=stage,
+                agent=cloned,
+                workspace=workspace,
+                run_dir=run_dir,
+                attempt=attempt,
+                extra_feedback=extra_feedback,
+                builder_dirs=builder_dirs,
+                assemble_script=assemble_script,
+                library_root=library_root,
+                dry_run=dry_run,
+                audit_log_path=audit_log_path,
+                trace_id=trace_id,
+                allow_failover=False,
+                run_host_verification=run_host_verification,
+                preflight=preflight,
+                _is_failover=True,
+            )
+            fb_res["failover_from"] = {
+                "backend": agent["backend"],
+                "family": agent["family"],
+                "reason": failover_reason,
+            }
+            return fb_res
+
+    # Host pre-critic verification snapshot for successful write builders
+    if run_host_verification and not dry_run and agent["mode"] == "write" and result["returncode"] == 0:
+        hv = _run_host_verification(agent, workspace, out_dir)
+        if hv is not None:
+            result["host_verification"] = hv
+
     return result
 
 
@@ -311,6 +513,9 @@ def _execute_plan(
     max_retries: int = 1,
     assemble_script: Path = DEFAULT_ASSEMBLE_SCRIPT,
     library_root: Path | None = None,
+    allow_failover: bool = True,
+    run_host_verification: bool = True,
+    preflight: dict[str, Any] | None = None,
     _trace_id: str | None = None,
 ) -> dict[str, Any]:
     """Run pre-spawn doctor gate, execute all stages via assemble.py, and run critique-fix retry loop."""
@@ -361,6 +566,7 @@ def _execute_plan(
             stage_by_agent[aid] = st
 
     builder_dirs: dict[str, Path] = {}
+    builder_results: dict[str, dict[str, Any]] = {}
     critic_dirs: dict[str, Path] = {}
     executions: list[dict[str, Any]] = []
     stage_failed = False
@@ -387,6 +593,9 @@ def _execute_plan(
                         dry_run=dry_run,
                         audit_log_path=audit_log_path,
                         trace_id=trace_id,
+                        allow_failover=allow_failover,
+                        run_host_verification=run_host_verification,
+                        preflight=preflight,
                     )
                     for ag in st_agents
                 ]
@@ -407,6 +616,9 @@ def _execute_plan(
                     dry_run=dry_run,
                     audit_log_path=audit_log_path,
                     trace_id=trace_id,
+                    allow_failover=allow_failover,
+                    run_host_verification=run_host_verification,
+                    preflight=preflight,
                 )
                 for ag in st_agents
             ]
@@ -423,6 +635,7 @@ def _execute_plan(
             ag = agents_by_id[r["agent_id"]]
             if ag["mode"] == "write":
                 builder_dirs[ag["id"]] = Path(r["output_dir"])
+                builder_results[ag["id"]] = r
             if ag.get("critic_of"):
                 critic_dirs[ag["id"]] = Path(r["output_dir"])
             if r["returncode"] != 0:
@@ -437,6 +650,10 @@ def _execute_plan(
             continue
         b_dir = builder_dirs[target_id]
         c_dir = critic_dirs[ag["id"]]
+        prev_c_dir: Path | None = None
+        last_b_res: dict[str, Any] | None = builder_results.get(target_id)
+        cb_code: str | None = None
+        cb_reason: str | None = None
         g_res = _run_gate(assemble_script, b_dir, c_dir, dry_run=dry_run)
         _record_run_event(
             audit_log_path,
@@ -451,6 +668,21 @@ def _execute_plan(
         attempt = 0
 
         while not dry_run and not g_res["passed"] and attempt < max_retries:
+            host_v = _load_json_if_exists(b_dir / "host_verification.json")
+            cb_code, cb_reason = _detect_retry_circuit_breaker(c_dir, prev_c_dir, last_b_res, host_v)
+            if cb_code:
+                _record_run_event(
+                    audit_log_path,
+                    trace_id,
+                    "circuit_breaker_tripped",
+                    builder=target_id,
+                    critic=ag["id"],
+                    code=cb_code,
+                    reason=cb_reason,
+                    attempt=attempt,
+                )
+                break
+
             attempt += 1
             _record_run_event(
                 audit_log_path,
@@ -476,13 +708,18 @@ def _execute_plan(
                 dry_run=False,
                 audit_log_path=audit_log_path,
                 trace_id=trace_id,
+                allow_failover=allow_failover,
+                run_host_verification=run_host_verification,
+                preflight=preflight,
             )
             executions.append(b_retry)
+            last_b_res = b_retry
             b_dir = Path(b_retry["output_dir"])
             builder_dirs[target_id] = b_dir
             if b_retry["returncode"] != 0:
                 break
 
+            prev_c_dir = c_dir
             c_retry = _spawn_one_agent(
                 plan=plan,
                 stage=stage_by_agent[ag["id"]],
@@ -497,6 +734,9 @@ def _execute_plan(
                 dry_run=False,
                 audit_log_path=audit_log_path,
                 trace_id=trace_id,
+                allow_failover=allow_failover,
+                run_host_verification=run_host_verification,
+                preflight=preflight,
             )
             executions.append(c_retry)
             c_dir = Path(c_retry["output_dir"])
@@ -515,13 +755,17 @@ def _execute_plan(
                 attempt=attempt,
             )
 
-        gates.append({
+        gate_entry: dict[str, Any] = {
             "builder": target_id,
             "critic": ag["id"],
             "attempts": attempt + 1,
             "passed": g_res["passed"],
             "detail": g_res,
-        })
+        }
+        if cb_code:
+            gate_entry["circuit_breaker"] = cb_code
+            gate_entry["circuit_breaker_reason"] = cb_reason
+        gates.append(gate_entry)
         if not g_res["passed"]:
             all_gates_passed = False
 
@@ -551,6 +795,9 @@ def execute_plan(
     max_retries: int = 1,
     assemble_script: Path = DEFAULT_ASSEMBLE_SCRIPT,
     library_root: Path | None = None,
+    allow_failover: bool = True,
+    run_host_verification: bool = True,
+    preflight: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run a plan and retain a failure audit event if execution raises."""
     trace_id = new_trace_id()
@@ -564,6 +811,9 @@ def execute_plan(
             max_retries=max_retries,
             assemble_script=assemble_script,
             library_root=library_root,
+            allow_failover=allow_failover,
+            run_host_verification=run_host_verification,
+            preflight=preflight,
             _trace_id=trace_id,
         )
     except BaseException as exc:

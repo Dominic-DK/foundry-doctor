@@ -41,3 +41,12 @@ foundry-doctor cure --workspace <대상폴더> --mode scaffold
 ```
 
 - 코드 루프 에이전트(`*.py`) 내부 로직 보강이 필요하면 자동 생성된 `blueprints/repair_*.json`을 검토한 뒤 `--mode spawn`으로 교차 비평 수리를 실행한다.
+
+## 4. 사전 런타임 점검 (`preflight`) 및 다중 머신 병합 (`merge`)
+
+```bash
+foundry-doctor preflight
+foundry-doctor merge home-candidates.json work-candidates.json --out ./_workspace/merged-audit
+```
+
+- 멀티모델 스폰 중 인증 만료(`401 OAuth`)가 발생하면 타 모델 패밀리 불변식을 유지하는 범위에서 자동 페일오버를 1회 시도하며, 샌드박스 하드웨어 크래시(`SIGSEGV`/`-11`)나 무진전 재시도는 서킷 브레이커로 조기 차단한다.

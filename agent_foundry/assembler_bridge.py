@@ -149,7 +149,7 @@ def _render_six_field_packet(blueprint: dict[str, Any], stage: dict[str, Any], a
         f"- Shared Sealed Contracts: {', '.join(blueprint['shared_contracts']) or 'none'}",
         f"- Input Schema: {io_c['input_schema'] or 'unspecified'}",
         f"- Output Schema: {io_c['output_schema'] or 'unspecified'}",
-        f"- Bounds: timeout={bounds.get('timeout_sec')}s, max_steps={bounds.get('max_steps')}, max_budget_usd={bounds.get('max_budget_usd')}",
+        f"- Worker Spawn Session Bounds (applies to this llm-assemble worker turn only, NOT target application code constants unless Objective explicitly requires them): timeout={bounds.get('timeout_sec')}s, max_steps={bounds.get('max_steps')}, max_budget_usd={bounds.get('max_budget_usd')}",
         f"- Recovery Policy: {obs['recovery_policy'] or 'escalate on repeated failure'}",
     ]
     for rule in bounds.get("forbidden_actions", []):

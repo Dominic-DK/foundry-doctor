@@ -13,7 +13,8 @@ from agent_foundry import cli as foundry_cli
 from . import __version__
 from .installer import install_runtimes, install_status
 from .mcp_server import serve_stdio
-from .pipeline import ForgeConfig, audit_pipeline, cure_pipeline, forge_pipeline
+from .pipeline import ForgeConfig, audit_pipeline, cure_pipeline, forge_pipeline, merge_pipeline
+from .preflight import check_runtime_preflight
 
 
 def _cmd_forge(args: argparse.Namespace) -> int:
@@ -58,6 +59,7 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         include_warn=args.include_warn,
         top_n=args.top,
         machine_label=args.machine,
+        export_candidates=args.export_candidates,
     )
     if args.json:
         out_obj = {k: v for k, v in res.items() if k not in ("audit", "prescriptions")}
@@ -115,6 +117,39 @@ def _cmd_mcp(_args: argparse.Namespace) -> int:
     return serve_stdio()
 
 
+def _cmd_preflight(args: argparse.Namespace) -> int:
+    res = check_runtime_preflight()
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        print(f"[foundry-doctor] preflight | cross_family_ready={res['cross_family_ready']} | families={', '.join(res['available_families']) or 'none'}")
+        for b in res["backends"]:
+            st = "OK" if b["healthy"] else "UNAVAILABLE"
+            print(f"  - {b['backend']} ({b['family']}): {st} | bin={b['binary_ok']} | cred={b['credential_hint']} | ver={b['version'] or '-'}")
+    return 0 if res["cross_family_ready"] else 1
+
+
+def _cmd_merge(args: argparse.Namespace) -> int:
+    res = merge_pipeline(
+        args.candidates,
+        out_dir=args.out,
+        include_drafts=args.include_drafts,
+        include_warn=args.include_warn,
+        top_n=args.top,
+    )
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        print(
+            f"[foundry-doctor] merge 완료 | 머신 {len(res['machines'])}대 ({', '.join(res['machines'])}) | "
+            f"에이전트 {len(res['agent_scores'])}개 | 평균 설계점수 {res['avg_design_total']}/80.0"
+        )
+        print(f"  - 통합 대시보드: {res['artifacts']['dashboard']}")
+        print(f"  - NDA 대시보드: {res['artifacts']['dashboard_nda']}")
+        print(f"  - 통합 처방서: {res['artifacts']['prescriptions_md']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="foundry-doctor",
@@ -146,6 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
     pa.add_argument("--include-warn", action="store_true", default=True, help="Include WARN checks in prescriptions.")
     pa.add_argument("--top", type=int, default=None, help="Limit prescriptions to top N agents.")
     pa.add_argument("--machine", default=None, help="Machine label.")
+    pa.add_argument("--export-candidates", default=None, help="Optional extra path to export candidates.json for cross-machine merge.")
     pa.add_argument("--json", action="store_true", help="Print JSON summary.")
     pa.set_defaults(func=_cmd_audit)
 
@@ -169,6 +205,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     pm = sub.add_parser("mcp", help="Start optional zero-dependency JSON-RPC 2.0 stdio MCP server.")
     pm.set_defaults(func=_cmd_mcp)
+
+    pp = sub.add_parser("preflight", help="Check local Claude, Codex, and Antigravity CLI/credential readiness.")
+    pp.add_argument("--json", action="store_true", help="Print JSON summary.")
+    pp.set_defaults(func=_cmd_preflight)
+
+    pmg = sub.add_parser("merge", help="Merge multi-machine candidates.json snapshots into one unified audit & NDA dashboard.")
+    pmg.add_argument("candidates", nargs="+", help="One or more candidates.json files (e.g. home-mac.json work-mac.json).")
+    pmg.add_argument("--out", default="./_workspace/foundry-doctor-merged", help="Output directory.")
+    pmg.add_argument("--include-drafts", action="store_true", help="Include untouched declarative subagent drafts.")
+    pmg.add_argument("--include-warn", action="store_true", default=True, help="Include WARN checks in prescriptions.")
+    pmg.add_argument("--top", type=int, default=None, help="Limit prescriptions to top N agents.")
+    pmg.add_argument("--json", action="store_true", help="Print JSON summary.")
+    pmg.set_defaults(func=_cmd_merge)
 
     return p
 

@@ -1,6 +1,6 @@
 {
   "name": "foundry-doctor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One-shot agent-foundry + agent-doctor pipeline plugin: decompose agent teams, materialize 80/80-ready harnesses with contract tests, audit 5 design/maturity axes, prescribe fixes, and cure regressions across Claude Code, Codex, Antigravity, and Gemini CLI.",
   "author": {
     "name": "Dominic-DK",

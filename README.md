@@ -1,60 +1,131 @@
-# foundry-doctor
+<p align="center">
+  <img src="./assets/banner.svg" alt="foundry-doctor v0.2.0 Banner" width="100%" />
+</p>
 
-`foundry-doctor` combines **agent-foundry** (intent-based multi-agent team decomposition, reusable module scaffolding, pre-spawn invariant gate, and cross-family critic execution) and **agent-doctor** (deterministic 5-axis static & runtime auditing, NDA-safe dashboards, and weighted repair prescriptions) into a single zero-dependency polyglot plugin.
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.2.0-10B981?style=flat-square" alt="Version 0.2.0" />
+  <img src="https://img.shields.io/badge/python-3.9%2B%20zero--dep-38BDF8?style=flat-square" alt="Python 3.9+ Zero Dependencies" />
+  <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/badge/runtimes-Claude%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Gemini-A78BFA?style=flat-square" alt="4 Runtimes" />
+</p>
 
-It ships native manifests for **Claude Code** (including self-hosted Marketplace support), **OpenAI Codex**, **Google Antigravity (`agy`)**, and **Gemini CLI**, sharing one Python stdlib core engine, one set of skills, and one protocol-aware lifecycle guard hook.
+<p align="center">
+  <strong>English</strong> ·
+  <a href="./README.ko.md">한국어</a> ·
+  <a href="./README.ja.md">日本語</a> ·
+  <a href="./README.zh-CN.md">简体中文</a>
+</p>
 
-## Why One Unified Pipeline
+---
 
-Building an agent harness and auditing it used to be two disconnected steps. `foundry-doctor` closes the loop into three one-shot commands:
+**`foundry-doctor`** unifies **[agent-foundry](https://github.com/Dominic-DK/agent-foundry)** (intent-based multi-agent decomposition, reusable module scaffolding, pre-spawn invariant gate, and cross-family critic execution) and **[agent-doctor](https://github.com/Dominic-DK/agent-doctor)** (deterministic 5-axis static & runtime auditing, NDA-safe HTML dashboards, and weighted repair prescriptions) into a single **zero-dependency polyglot plugin**.
 
-- **`forge`**: Turns a natural-language goal or blueprint JSON into disjoint-ownership agents, reusable skills, deterministic contract tests, and hygiene files, then immediately runs a 5-axis `agent-doctor` audit (`--include-drafts`) and verifies all 4 design axes (80.0/80.0) plus `unittest` execution in one shot.
-- **`audit`**: Runs deterministic 5-axis scoring across code loop agents, declarative subagents, daemons, and hooks, checks Foundry blueprint invariants, writes both standard and NDA-clean HTML dashboards, and outputs prioritized repair prescriptions. Supports `--export-candidates` for multi-machine audits.
-- **`cure`**: Audits Before scores, applies non-destructive scaffold repairs (missing contract tests, `.env.example`, `README.md`, and declarative subagent sections) or generates a cross-family Foundry repair blueprint for code loop agents, then re-audits After scores to report the exact per-axis delta.
-- **`preflight` & `merge`**: Checks local CLI/credential readiness across Anthropic, OpenAI, and Google families before multi-model spawns, and merges multi-machine `candidates.json` snapshots into one unified NDA-clean fleet dashboard.
+One repository ships native manifests for **Claude Code**, **OpenAI Codex**, **Google Antigravity (`agy`)**, and **Gemini CLI**, sharing one Python 3.9+ standard-library engine, one skill bundle, and one protocol-aware lifecycle guard hook.
 
-## Production Hardening (v0.2.0)
+## Why One Closed-Loop Pipeline
 
-- **Cross-Family Auth Failover**: When a subagent fails mid-pipeline due to expired OAuth tokens or quota errors, the runner automatically fails over once to a healthy alternative backend that still satisfies strict cross-family critic separation.
-- **Host Pre-Critic Verification Snapshot**: After a write builder finishes, safe verification commands run on the host workspace with a writable `TMPDIR`, attaching `host_verification.md` to the read-only critic so sandbox `TMPDIR` limits never block test verification.
-- **Sandbox Crash & Zero-Progress Circuit Breaker**: Unrecoverable sandbox/hardware crashes (such as GPU `SIGSEGV` / `-11`) or identical zero-diff retry loops trip a circuit breaker early instead of burning retry quota.
+| Friction in Separate Tools | Solved by `foundry-doctor` |
+| --- | --- |
+| Newly scaffolded subagents had 0 spawns and got dropped into `archived_drafts` (`0.0 / D`) during audits. | `forge` and `audit` score drafts immediately (`--include-drafts`) and separate **Design Readiness (80 pts)** from **Operational Maturity (20 pts)** honestly. |
+| Scaffolds lacked contract tests and hygiene files, triggering immediate audit warnings. | `forge` generates deterministic `unittest` contract tests, `.env.example`, and missing `README.md` so fresh teams verify at **80.0 / 80.0** design score. |
+| Mid-pipeline OAuth expiry (`401`) aborted multi-stage spawns and required manual blueprint edits. | `preflight` checks local CLI readiness, and `runner.py` performs 1x **cross-family auth failover** while preserving strict critic separation. |
+| Read-only sandbox critics failed `unittest` on `TMPDIR` restrictions or burned 3 retries on GPU `SIGSEGV (-11)`. | Builders capture a **Host Pre-Critic Verification Snapshot** (`host_verification.md`), and a **Circuit Breaker** stops unrecoverable sandbox crashes or zero-diff loops immediately. |
+| Auditing agents across two machines (home + work laptops) required manual merging. | `foundry-doctor merge` deduplicates shared Git repos by root commit while keeping each machine's `LaunchAgents` daemons intact. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Natural-Language Goal or Blueprint"] --> B["01. FORGE (Plan + Invariant Gate + Scaffold + Tests)"]
+    B --> C["02. AUDIT (5-Axis 80+20 Score + NDA Dashboard + Rx)"]
+    C --> D{"Design >= 76/80?"}
+    D -- "No" --> E["03. CURE (Non-Destructive Scaffold or Repair Blueprint)"]
+    E --> C
+    D -- "Yes" --> F["04. SPAWN & MERGE (Cross-Family Failover + Host Verify + Circuit Breaker)"]
+```
+
+## Multi-Runtime Installation
+
+| Runtime | Native Manifest | One-Line Install |
+| --- | --- | --- |
+| **Claude Code** | `.claude-plugin/plugin.json` + `marketplace.json` | `/plugin install foundry-doctor --marketplace Dominic-DK/foundry-doctor` |
+| **OpenAI Codex** | `.codex-plugin/plugin.json` + `.agents/plugins/marketplace.json` | `foundry-doctor install --runtime codex` |
+| **Google Antigravity (`agy`)** | `plugin.json` + root `hooks.json` + `rules/AGENTS.md` | `foundry-doctor install --runtime agy` |
+| **Gemini CLI** | `gemini-extension.json` + `GEMINI.md` | `gemini extensions install https://github.com/Dominic-DK/foundry-doctor` |
+
+### Local All-in-One Setup (All 4 Runtimes + CLI Shim)
+
+```bash
+git clone https://github.com/Dominic-DK/foundry-doctor.git
+cd foundry-doctor
+python3 -m foundry_doctor install --all
+python3 -m foundry_doctor install --status
+```
+
+On Claude Code 2.1.275 or later, you can also install directly from GitHub Marketplace in one step:
+
+```text
+/plugin install foundry-doctor --marketplace Dominic-DK/foundry-doctor
+```
+
+Slash commands `/foundry-doctor:forge`, `/foundry-doctor:audit`, `/foundry-doctor:cure` and the `PostToolUse` guard hook activate automatically. If `foundry-doctor` is not yet on `PATH`, run `PYTHONPATH=/path/to/foundry-doctor python3 -m foundry_doctor <command>`.
 
 ## Quick Start
 
 ```bash
-# 0. Check local multi-family CLI/credential readiness
+# 0. Check local Claude, Codex, and Antigravity CLI readiness
 foundry-doctor preflight
 
-# 1. One-shot forge + 5-axis verification + contract tests
-foundry-doctor forge "PR 리뷰와 보안 감사를 분리한 교차 검증 팀 구성" --workspace ./my-project --offline
+# 1. One-shot forge: plan -> gate -> materialize + contract tests -> 5-axis verify
+foundry-doctor forge "Split PR code review and security audit with cross-family critique" --workspace ./my-project --offline
 
-# 2. Audit an existing workspace (or fleet with --fleet)
+# 2. Audit an existing project (or multi-repo fleet with --fleet --include-home)
 foundry-doctor audit --root ./my-project --out ./_workspace/audit
 
-# 3. Non-destructive cure with Before -> After score delta
+# 3. Non-destructive cure with deterministic Before -> After score delta
 foundry-doctor cure --workspace ./my-project --mode scaffold
 
-# 4. Merge multi-machine fleet audits (e.g. home + work machines)
+# 4. Merge multi-machine fleet audits (e.g. home + work laptops)
 foundry-doctor merge home-candidates.json work-candidates.json --out ./_workspace/merged-audit
 
-# 5. Install or check local registrations across all 4 runtimes
-foundry-doctor install --all
-foundry-doctor install --status
+# 5. Optional zero-dependency JSON-RPC 2.0 stdio MCP server
+foundry-doctor mcp
 ```
 
-If `foundry-doctor` is not yet on `PATH`, run `PYTHONPATH=/path/to/foundry-doctor python3 -m foundry_doctor <command>`.
+Underlying sub-CLIs remain directly accessible via `foundry-doctor foundry <args>` and `foundry-doctor doctor <args>`.
 
-## Multi-Runtime Installation
+## 5-Axis Deterministic Scoring & Artifacts
 
-- **Claude Code**: Install in one step on Claude Code 2.1.275+ with `/plugin install foundry-doctor --marketplace Dominic-DK/foundry-doctor`, or add a local checkout via `claude plugin marketplace add <repo-path>` and `claude plugin install foundry-doctor@foundry-doctor-marketplace`. Slash commands `/foundry-doctor:forge`, `/foundry-doctor:audit`, `/foundry-doctor:cure` and the `PostToolUse` guard hook activate automatically.
-- **OpenAI Codex**: Register via `.agents/plugins/marketplace.json` or `foundry-doctor install --runtime codex`. Uses `.codex-plugin/plugin.json` and bundled `skills/`.
-- **Google Antigravity (`agy`)**: Link into `~/.gemini/config/plugins/foundry-doctor` via `foundry-doctor install --runtime agy`. Loads `plugin.json`, root `hooks.json`, `rules/AGENTS.md`, and `skills/`.
-- **Gemini CLI**: Install directly via `gemini extensions install <repo-url>` using `gemini-extension.json` and `GEMINI.md`.
+Every agent is scored deterministically offline on **5 axes (20 points each, 100 total)** with transparent separation between design quality and operational history:
 
-## Hook Kill Switch
+| Axis Group | Axes | Max | What Is Checked |
+| --- | --- | --- | --- |
+| **Design Readiness** | Contract & Determinism, Control & Safety, Observability & Recovery, Harness Modularity | **80.0** | Input/output schemas, unit/contract tests, timeout/max_steps/budget bounds, secret hygiene, structured logging/trace_id, error recovery, spec depth (`>= 45` lines), and docs |
+| **Operational Maturity** | Maturity & Usage | **20.0** | Real session spawn counts, sustained Git commit history, and active usage (honestly starts at `0.0` on brand-new agents) |
 
-The lightweight `PostToolUse` / `PreInvocation` static guard runs in under 150ms and deduplicates warnings by file hash. Disable it anytime with `FOUNDRY_DOCTOR_HOOK=0` or by creating `~/.foundry-doctor/OFF`.
+| Generated Artifact | Purpose | External Sharing |
+| --- | --- | --- |
+| `dashboard.html` | Interactive self-audit dashboard with real repo names, scores, and prescriptions | Local only |
+| `dashboard-nda.html` | Anonymized NDA dashboard (`Agent-01`, verified zero path/secret/repo leaks) | Safe to share |
+| `audit-nda.json` | Anonymized JSON payload for static web viewers | Safe to share |
+| `share-card.svg` | NDA-clean vector summary card for reports and social posts | Safe to share |
+| `prescriptions.md` | Prioritized repair actions ranked by recoverable points with ready-to-use prompts | Local only |
+| `cure_report.md` | Deterministic `Before -> After` per-agent score delta report | Local only |
+
+## Production Hardening (v0.2.0)
+
+- **Cross-Family Auth Failover**: If a spawned worker fails mid-pipeline with `401 OAuth`, quota exhaustion, or missing CLI errors, `runner.py` automatically fails over once to a healthy alternative backend whose model family still differs from its builder/critic counterpart.
+- **Host Pre-Critic Verification Snapshot**: After a write builder succeeds, safe verification commands run on the host workspace with a writable `TMPDIR` and attach `host_verification.md` to the read-only critic so sandbox temp-directory restrictions never block test verification.
+- **Sandbox Crash & Zero-Progress Circuit Breaker**: Unrecoverable sandbox/hardware crashes (`SIGSEGV` / `-11` / GPU Metal failures) or identical blocking findings with zero applied files trip a circuit breaker early instead of wasting retry budget.
+- **Polyglot Lifecycle Guard Hook (`< 150ms`)**: Runs on `Write`/`Edit` of agent specs, skills, blueprints, and loop-agent code across Claude Code, Codex, and Antigravity (`PostToolUse` + strict protojson `PreInvocation`), deduplicated by file SHA-256 hash. Disable anytime via `FOUNDRY_DOCTOR_HOOK=0` or by creating `~/.foundry-doctor/OFF`.
+
+## Testing & Validation
+
+```bash
+python3 -m unittest discover -s tests -v
+claude plugin validate --profile directory --strict .
+```
 
 ## License
 
-MIT License. Copyright (c) 2026 Dongkyu Lee (Dominic-DK).
+MIT License — see [LICENSE](./LICENSE). Copyright (c) 2026 Dongkyu Lee (Dominic-DK).

@@ -222,9 +222,17 @@ class TestFoundryDoctorPlugin(unittest.TestCase):
             w, h = struct.unpack(">II", data[16:24])
             self.assertEqual((w, h), (512, 512))
 
-        # Hygiene: zero /Users/dk leaks, zero secrets, zero prose tildes in plugin docs
+        # Verify hero SVG banner exists
+        banner = REPO_ROOT / "assets" / "banner.svg"
+        self.assertTrue(banner.is_file())
+        self.assertIn("<svg", banner.read_text(encoding="utf-8"))
+
+        # Hygiene: zero hardcoded user paths, zero secrets, zero prose tildes in plugin docs
         md_docs = [
             REPO_ROOT / "README.md",
+            REPO_ROOT / "README.ko.md",
+            REPO_ROOT / "README.ja.md",
+            REPO_ROOT / "README.zh-CN.md",
             REPO_ROOT / "GEMINI.md",
             REPO_ROOT / "rules" / "AGENTS.md",
             *sorted((REPO_ROOT / "skills").rglob("SKILL.md")),

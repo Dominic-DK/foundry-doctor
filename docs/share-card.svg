@@ -1,11 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220" role="img" aria-label="agent-doctor score card">
-  <rect width="640" height="220" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
-  <rect x="0" y="0" width="8" height="220" rx="4" fill="#1d4ed8"/>
-  <text x="34" y="42" fill="#1d4ed8" font-family="-apple-system,Segoe UI,sans-serif" font-size="14" font-weight="700">AGENT-DOCTOR v5 · NDA VERIFIED PROFILE</text>
-  <text x="34" y="108" fill="#0f172a" font-family="-apple-system,Segoe UI,sans-serif" font-size="56" font-weight="800">84.2</text>
-  <text x="164" y="108" fill="#475569" font-family="-apple-system,Segoe UI,sans-serif" font-size="22" font-weight="600">/100 · Tier A</text>
-  <text x="34" y="148" fill="#0f172a" font-family="-apple-system,Segoe UI,sans-serif" font-size="15.5" font-weight="600">Live: 50 agents (5 daemons · 43 loops · 2 subagents)</text>
-  <text x="34" y="178" fill="#475569" font-family="-apple-system,Segoe UI,sans-serif" font-size="14">Overall Top 3.4% · Minimalist Loop Top 1.3%</text>
-  <g transform="translate(508, 48) scale(11)" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="1" fill="#fda4af"/><rect x="5" y="0" width="1" height="1" fill="#fda4af"/><rect x="3" y="1" width="2" height="1" fill="#e11d48"/><rect x="1" y="2" width="1" height="1" fill="#e11d48"/><rect x="6" y="2" width="1" height="1" fill="#e11d48"/><rect x="3" y="2" width="1" height="1" fill="#e11d48"/><rect x="4" y="2" width="1" height="1" fill="#e11d48"/><rect x="1" y="3" width="1" height="1" fill="#e11d48"/><rect x="6" y="3" width="1" height="1" fill="#e11d48"/><rect x="2" y="3" width="1" height="1" fill="#e11d48"/><rect x="5" y="3" width="1" height="1" fill="#e11d48"/><rect x="3" y="3" width="1" height="1" fill="#e11d48"/><rect x="4" y="3" width="1" height="1" fill="#e11d48"/><rect x="1" y="4" width="1" height="1" fill="#e11d48"/><rect x="6" y="4" width="1" height="1" fill="#e11d48"/><rect x="2" y="4" width="1" height="1" fill="#e11d48"/><rect x="5" y="4" width="1" height="1" fill="#e11d48"/><rect x="3" y="4" width="1" height="1" fill="#e11d48"/><rect x="4" y="4" width="1" height="1" fill="#e11d48"/><rect x="1" y="5" width="1" height="1" fill="#e11d48"/><rect x="6" y="5" width="1" height="1" fill="#e11d48"/><rect x="2" y="5" width="1" height="1" fill="#e11d48"/><rect x="5" y="5" width="1" height="1" fill="#e11d48"/><rect x="3" y="5" width="1" height="1" fill="#e11d48"/><rect x="4" y="5" width="1" height="1" fill="#e11d48"/><rect x="2" y="6" width="1" height="1" fill="#e11d48"/><rect x="5" y="6" width="1" height="1" fill="#e11d48"/><rect x="3" y="6" width="1" height="1" fill="#e11d48"/><rect x="4" y="6" width="1" height="1" fill="#e11d48"/><rect x="2" y="7" width="1" height="1" fill="#fda4af"/><rect x="5" y="7" width="1" height="1" fill="#fda4af"/><rect x="2.1" y="3.5" width="1.1" height="1.1" rx="0.2" fill="#ffffff"/><rect x="4.8" y="3.5" width="1.1" height="1.1" rx="0.2" fill="#ffffff"/><rect x="3" y="5.3" width="2" height="0.5" rx="0.2" fill="#ffffff"/></g>
-  <text x="608" y="198" text-anchor="end" fill="#64748b" font-family="-apple-system,Segoe UI,sans-serif" font-size="12">100% Local Audit · Zero Code Uploaded</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="agent-doctor fleet score 83.2 of 100, tier A">
+<rect width="1200" height="630" fill="#fafbfb"/><rect x=".5" y=".5" width="1199" height="629" fill="none" stroke="#a9b4b8"/><g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<g transform="translate(56 46) scale(1.5)"><path d="M12 1.5L22.5 9.1L18.5 21.4H5.5L1.5 9.1Z" fill="none" stroke="#11181b" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 5.2L18.6 9.9L15.6 17L7.6 18.2L7.8 10.6Z" fill="#0a5963"/></g>
+<text x="104" y="72" font-size="25" font-weight="700" fill="#11181b">agent-doctor</text>
+<text x="1144" y="72" font-size="18" text-anchor="end" fill="#59666c">NDA verified · 2026-12-16</text>
+<path d="M56 100H1144" stroke="#dbe1e3" stroke-width="1.5"/>
+<text x="52" y="236" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="148" font-weight="700" letter-spacing="-3" fill="#11181b" textLength="230" lengthAdjust="spacingAndGlyphs">83.2</text>
+<rect x="440" y="130" width="92" height="106" rx="8" fill="#0a5963"/><text x="486" y="208" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="76" font-weight="700" text-anchor="middle" fill="#fff">A</text>
+<text x="56" y="276" font-size="19" fill="#3e4a50">Fleet score out of 100 · top 3.8% of seed benchmark</text>
+<text x="56" y="326" font-size="18" fill="#3e4a50">I/O contract</text><rect x="236" y="314" width="230" height="12" fill="#dbe1e3"/><rect x="236" y="314" width="197.8" height="12" fill="#0a5963"/><text x="532" y="327" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="22" font-weight="700" text-anchor="end" fill="#11181b">17.2</text>
+<text x="56" y="361" font-size="18" fill="#3e4a50">Bounds and safety</text><rect x="236" y="349" width="230" height="12" fill="#dbe1e3"/><rect x="236" y="349" width="205.8" height="12" fill="#0a5963"/><text x="532" y="362" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="22" font-weight="700" text-anchor="end" fill="#11181b">17.9</text>
+<text x="56" y="396" font-size="18" fill="#3e4a50">Observability</text><rect x="236" y="384" width="230" height="12" fill="#dbe1e3"/><rect x="236" y="384" width="181.7" height="12" fill="#0a5963"/><text x="532" y="397" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="22" font-weight="700" text-anchor="end" fill="#11181b">15.8</text>
+<text x="56" y="431" font-size="18" fill="#3e4a50">Architecture</text><rect x="236" y="419" width="230" height="12" fill="#dbe1e3"/><rect x="236" y="419" width="226.5" height="12" fill="#0a5963"/><text x="532" y="432" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="22" font-weight="700" text-anchor="end" fill="#11181b">19.7</text>
+<path d="M56 451H532" stroke="#dbe1e3" stroke-width="1.5"/>
+<text x="56" y="478" font-size="18" fill="#3e4a50">Real-world usage</text><rect x="236" y="466" width="230" height="12" fill="#dbe1e3"/><rect x="236" y="466" width="87.4" height="12" fill="#59666c"/><text x="532" y="479" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="22" font-weight="700" text-anchor="end" fill="#11181b">7.6</text>
+<text x="56" y="552" font-size="18" fill="#3e4a50">Design <tspan font-weight="700" fill="#11181b">70.6</tspan> / 80 · Maturity <tspan font-weight="700" fill="#11181b">7.6</tspan> / 20 · Harness bonus <tspan font-weight="700" fill="#11181b">+5.0</tspan></text>
+<text x="640" y="134" font-size="18" font-weight="700" fill="#11181b">Every live agent, design against maturity</text>
+<g stroke="#f3e3e1"><path d="M640.0 168.0V500.0"/><path d="M652.0 168.0V500.0"/><path d="M664.0 168.0V500.0"/><path d="M676.0 168.0V500.0"/><path d="M688.0 168.0V500.0"/><path d="M700.0 168.0V500.0"/><path d="M712.0 168.0V500.0"/><path d="M724.0 168.0V500.0"/><path d="M736.0 168.0V500.0"/><path d="M748.0 168.0V500.0"/><path d="M760.0 168.0V500.0"/><path d="M772.0 168.0V500.0"/><path d="M784.0 168.0V500.0"/><path d="M796.0 168.0V500.0"/><path d="M808.0 168.0V500.0"/><path d="M820.0 168.0V500.0"/><path d="M832.0 168.0V500.0"/><path d="M844.0 168.0V500.0"/><path d="M856.0 168.0V500.0"/><path d="M868.0 168.0V500.0"/><path d="M880.0 168.0V500.0"/><path d="M892.0 168.0V500.0"/><path d="M904.0 168.0V500.0"/><path d="M916.0 168.0V500.0"/><path d="M928.0 168.0V500.0"/><path d="M940.0 168.0V500.0"/><path d="M952.0 168.0V500.0"/><path d="M964.0 168.0V500.0"/><path d="M976.0 168.0V500.0"/><path d="M988.0 168.0V500.0"/><path d="M1000.0 168.0V500.0"/><path d="M1012.0 168.0V500.0"/><path d="M1024.0 168.0V500.0"/><path d="M1036.0 168.0V500.0"/><path d="M1048.0 168.0V500.0"/><path d="M1060.0 168.0V500.0"/><path d="M1072.0 168.0V500.0"/><path d="M1084.0 168.0V500.0"/><path d="M1096.0 168.0V500.0"/><path d="M1108.0 168.0V500.0"/><path d="M1120.0 168.0V500.0"/><path d="M640.0 500.0H1120.0"/><path d="M640.0 483.4H1120.0"/><path d="M640.0 466.8H1120.0"/><path d="M640.0 450.2H1120.0"/><path d="M640.0 433.6H1120.0"/><path d="M640.0 417.0H1120.0"/><path d="M640.0 400.4H1120.0"/><path d="M640.0 383.8H1120.0"/><path d="M640.0 367.2H1120.0"/><path d="M640.0 350.6H1120.0"/><path d="M640.0 334.0H1120.0"/><path d="M640.0 317.4H1120.0"/><path d="M640.0 300.8H1120.0"/><path d="M640.0 284.2H1120.0"/><path d="M640.0 267.6H1120.0"/><path d="M640.0 251.0H1120.0"/><path d="M640.0 234.4H1120.0"/><path d="M640.0 217.8H1120.0"/><path d="M640.0 201.2H1120.0"/><path d="M640.0 184.6H1120.0"/><path d="M640.0 168.0H1120.0"/></g>
+<g stroke="#e4bdb8"><path d="M640.0 168.0V500.0"/><path d="M700.0 168.0V500.0"/><path d="M760.0 168.0V500.0"/><path d="M820.0 168.0V500.0"/><path d="M880.0 168.0V500.0"/><path d="M940.0 168.0V500.0"/><path d="M1000.0 168.0V500.0"/><path d="M1060.0 168.0V500.0"/><path d="M1120.0 168.0V500.0"/><path d="M640.0 500.0H1120.0"/><path d="M640.0 417.0H1120.0"/><path d="M640.0 334.0H1120.0"/><path d="M640.0 251.0H1120.0"/><path d="M640.0 168.0H1120.0"/></g>
+<path d="M796.0 168.0L916.0 500.0" stroke="#59666c" stroke-dasharray="3 4"/>
+<path d="M892.0 168.0L1012.0 500.0" stroke="#59666c" stroke-dasharray="3 4"/>
+<path d="M976.0 168.0L1096.0 500.0" stroke="#59666c" stroke-dasharray="3 4"/>
+<path d="M1048.0 168.0L1120.0 367.2" stroke="#59666c" stroke-dasharray="3 4"/>
+<text x="718.0" y="160.0" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="700" text-anchor="middle" fill="#3e4a50">D</text>
+<text x="844.0" y="160.0" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="700" text-anchor="middle" fill="#3e4a50">C</text>
+<text x="934.0" y="160.0" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="700" text-anchor="middle" fill="#3e4a50">B</text>
+<text x="1012.0" y="160.0" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="700" text-anchor="middle" fill="#3e4a50">A</text>
+<text x="1084.0" y="160.0" font-family="'DIN Alternate',Bahnschrift,'Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="700" text-anchor="middle" fill="#3e4a50">S</text>
+<text x="640.0" y="522.0" font-size="15" text-anchor="middle" fill="#59666c">0</text>
+<text x="760.0" y="522.0" font-size="15" text-anchor="middle" fill="#59666c">20</text>
+<text x="880.0" y="522.0" font-size="15" text-anchor="middle" fill="#59666c">40</text>
+<text x="1000.0" y="522.0" font-size="15" text-anchor="middle" fill="#59666c">60</text>
+<text x="1120.0" y="522.0" font-size="15" text-anchor="middle" fill="#59666c">80</text>
+<text x="630.0" y="505.0" font-size="15" text-anchor="end" fill="#59666c">0</text>
+<text x="630.0" y="339.0" font-size="15" text-anchor="end" fill="#59666c">10</text>
+<text x="630.0" y="173.0" font-size="15" text-anchor="end" fill="#59666c">20</text>
+<g transform="translate(778.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(874.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(893.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(922.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(970.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(994.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1013.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1006.0 168.0)" fill="#7b3b96" stroke="#fafbfb" stroke-width="1.2"><path d="M0 -7L7 0L0 7L-7 0Z"/></g>
+<g transform="translate(1012.0 334.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1025.0 168.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1011.5 179.3)" fill="#7b3b96" stroke="#fafbfb" stroke-width="1.2"><path d="M0 -7L7 0L0 7L-7 0Z"/></g>
+<g transform="translate(1037.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1049.0 168.0)" fill="#7b3b96" stroke="#fafbfb" stroke-width="1.2"><path d="M0 -7L7 0L0 7L-7 0Z"/></g>
+<g transform="translate(1055.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1048.5 488.7)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1068.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1019.5 487.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1042.0 251.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1086.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1060.0 474.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1073.0 477.5)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1060.0 334.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1078.5 488.7)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1094.5 487.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1111.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1096.0 334.0)" fill="#3554bd" stroke="#fafbfb" stroke-width="1.2"><path d="M0 -6.5L6.5 5H-6.5Z"/></g>
+<g transform="translate(1096.0 234.4)" fill="#3554bd" stroke="#fafbfb" stroke-width="1.2"><path d="M0 -6.5L6.5 5H-6.5Z"/></g>
+<g transform="translate(1128.0 500.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1102.0 474.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1102.0 168.0)" fill="#7b3b96" stroke="#fafbfb" stroke-width="1.2"><path d="M0 -7L7 0L0 7L-7 0Z"/></g>
+<g transform="translate(1115.0 168.0)" fill="#7b3b96" stroke="#fafbfb" stroke-width="1.2"><path d="M0 -7L7 0L0 7L-7 0Z"/></g>
+<g transform="translate(1108.5 179.3)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1120.0 474.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1133.0 477.5)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1142.5 487.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1113.2 461.6)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1126.8 461.6)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1139.5 466.2)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1083.2 463.2)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1094.0 455.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1106.5 449.8)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1120.0 251.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1133.0 251.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1126.5 262.3)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1113.5 262.3)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1107.0 251.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1113.5 239.7)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1126.5 239.7)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1142.5 264.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1133.0 273.5)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1120.0 277.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1107.0 273.5)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(1133.0 168.0)" fill="#0c6c78" stroke="#fafbfb" stroke-width="1.2"><circle r="5.5"/></g>
+<g transform="translate(646 546)" fill="#7b3b96"><path d="M0 -7L7 0L0 7L-7 0Z"/></g><text x="660" y="552" font-size="18" fill="#3e4a50">5 daemons</text>
+<g transform="translate(776 546)" fill="#0c6c78"><circle r="5.5"/></g><text x="790" y="552" font-size="18" fill="#3e4a50">46 code loops</text>
+<g transform="translate(945 546)" fill="#3554bd"><path d="M0 -6.5L6.5 5H-6.5Z"/></g><text x="959" y="552" font-size="18" fill="#3e4a50">2 subagents</text>
+<path d="M56 578H1144" stroke="#dbe1e3" stroke-width="1.5"/>
+<text x="56" y="606" font-size="16" fill="#59666c">Primary archetype: Minimalist Loop</text>
+<text x="1144" y="606" font-size="16" text-anchor="end" fill="#59666c">Scored locally and offline. No code uploaded.</text></g></svg>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,7 @@ VALID_BACKENDS = ("codex-exec", "claude", "agy", "gemini")
 VALID_FAMILIES = ("openai", "anthropic", "google")
 VALID_EFFORTS = ("low", "medium", "high", "xhigh")
 VALID_MODES = ("read-only", "write")
+logger = logging.getLogger(__name__)
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,48}$")
 
@@ -60,8 +62,10 @@ def infer_family(backend: str, model: str) -> str:
 
 def normalize_blueprint(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     """Validate and normalize a blueprint dictionary. Returns (normalized, errors)."""
+    logger.info("blueprint_normalization_started", extra={"agent_event": "blueprint_normalization_started"})
     errors: list[str] = []
     if not isinstance(raw, dict):
+        logger.error("blueprint_root_invalid", extra={"agent_event": "blueprint_validation_failed", "reason": "root_not_object"})
         raise BlueprintValidationError("Blueprint root must be a JSON object.")
 
     project_name = str(raw.get("project_name", "")).strip()
@@ -288,19 +292,29 @@ def normalize_blueprint(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str]]
         "stages": stages,
         "evolution_history": evolution_history,
     }
+    logger.info(
+        "blueprint_normalization_finished",
+        extra={"agent_event": "blueprint_normalization_finished", "error_count": len(errors), "agent_count": len(agents), "skill_count": len(skills)},
+    )
+    if errors:
+        logger.warning("blueprint_validation_diagnostics", extra={"agent_event": "blueprint_validation_diagnostics", "error_count": len(errors), "diagnostics": errors})
     return normalized, errors
 
 
 def load_and_validate_blueprint(path: str | Path, *, strict: bool = True) -> tuple[dict[str, Any], list[str]]:
     bp_path = Path(path)
+    logger.info("blueprint_loading_started", extra={"agent_event": "blueprint_loading_started", "path": str(bp_path)})
     try:
         raw = json.loads(bp_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
+        logger.exception("blueprint_loading_failed", extra={"agent_event": "blueprint_loading_failed", "path": str(bp_path)})
         raise BlueprintValidationError(f"Failed to read blueprint {bp_path}: {exc}") from exc
 
     normalized, errors = normalize_blueprint(raw)
     if strict and errors:
+        logger.error("blueprint_validation_rejected", extra={"agent_event": "blueprint_validation_rejected", "path": str(bp_path), "error_count": len(errors)})
         raise BlueprintValidationError("; ".join(errors))
+    logger.info("blueprint_validation_succeeded", extra={"agent_event": "blueprint_validation_succeeded", "path": str(bp_path), "error_count": len(errors)})
     return normalized, errors
 
 

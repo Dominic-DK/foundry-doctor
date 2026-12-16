@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 from agent_doctor.prescriber import prescribe_audit
 
 FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
+logger = logging.getLogger(__name__)
 
 
 def _slugify(name: str) -> str:
@@ -311,7 +313,7 @@ def _build_repair_blueprint(
         "domain": "agent-remediation",
         "goal": f"{workspace.name}의 agent-doctor 진단 결함을 처방 기반으로 수리하고 교차 검증한다.",
         "team_pattern": "generator-critic",
-        "execution_mode": "subagent-delegation",
+        "execution_mode": "subagent",
         "gear": "modular",
         "agents": agents,
         "skills": skills,
@@ -329,9 +331,26 @@ def cure_workspace_scaffold(
     *,
     dry_run: bool = False,
     agent_filter: str | None = None,
+    trace_id: str | None = None,
 ) -> dict[str, Any]:
     """Deterministically repair missing hygiene, contract tests, and declarative specs without harming business code."""
-    ws = workspace.resolve()
+    trace_fields = {"trace_id": trace_id} if trace_id else {}
+    logger.info("scaffold_heal_started", extra={"agent_event": "scaffold_heal_started", "dry_run": dry_run, **trace_fields})
+    try:
+        ws = workspace.resolve()
+    except OSError:
+        logger.exception("scaffold_workspace_resolution_failed", extra={"agent_event": "scaffold_workspace_resolution_failed", **trace_fields})
+        ws = workspace.absolute()
+
+    def write_text_safely(path: Path, content: str, *, step: str) -> bool:
+        try:
+            path.write_text(content, encoding="utf-8")
+            logger.info("scaffold_file_written", extra={"agent_event": "scaffold_file_written", "step": step, "path": str(path), **trace_fields})
+            return True
+        except OSError:
+            logger.exception("scaffold_file_write_failed", extra={"agent_event": "scaffold_file_write_failed", "step": step, "path": str(path), **trace_fields})
+            return False
+
     rx_report = prescribe_audit(audit, include_warn=True, agent_filter=agent_filter)
     rx_by_id = {item["candidate_id"]: item for item in rx_report.get("agents", [])}
 
@@ -344,24 +363,24 @@ def cure_workspace_scaffold(
     if not env_example.exists():
         actions.append({"kind": "create_env_example", "path": str(env_example), "applied": not dry_run})
         if not dry_run:
-            env_example.write_text(
+            actions[-1]["applied"] = write_text_safely(env_example,
                 "# Example environment variables for local agents (never commit real secrets)\n"
                 "FOUNDRY_DOCTOR_HOOK=1\n",
-                encoding="utf-8",
+                step="create_env_example",
             )
 
     readme = ws / "README.md"
     if not readme.exists():
         actions.append({"kind": "create_readme", "path": str(readme), "applied": not dry_run})
         if not dry_run:
-            readme.write_text(
+            actions[-1]["applied"] = write_text_safely(readme,
                 f"# {ws.name}\n\n"
                 "Agent workspace managed and verified with foundry-doctor.\n\n"
                 "## Verification\n\n"
                 "```bash\n"
                 "python3 -m unittest discover -s tests -v\n"
                 "```\n",
-                encoding="utf-8",
+                step="create_readme",
             )
 
     # 2) Per-agent targeted non-destructive repairs
@@ -388,18 +407,27 @@ def cure_workspace_scaffold(
 
         # Declarative subagent markdown upgrade
         if kind == "active-subagent" and target_file.suffix.lower() == ".md" and failing_ids:
-            changed, change_tags = _upgrade_declarative_agent_markdown(target_file, ag["agent_name"], failing_ids)
+            try:
+                changed, change_tags = _upgrade_declarative_agent_markdown(target_file, ag["agent_name"], failing_ids)
+            except (OSError, UnicodeError) as exc:
+                logger.exception("scaffold_agent_upgrade_failed", extra={"agent_event": "scaffold_agent_upgrade_failed", "agent_id": cid, "path": str(target_file), **trace_fields})
+                actions.append({"kind": "repair_error", "agent_id": cid, "path": str(target_file), "error": str(exc), "applied": False})
+                changed, change_tags = False, []
             if changed:
+                applied = False
                 if not dry_run:
-                    # Recompute and persist upgraded text
-                    upgraded = _render_upgraded_text(target_file, ag["agent_name"], failing_ids)
-                    target_file.write_text(upgraded, encoding="utf-8")
+                    try:
+                        upgraded = _render_upgraded_text(target_file, ag["agent_name"], failing_ids)
+                        applied = write_text_safely(target_file, upgraded, step="upgrade_declarative_agent")
+                    except (OSError, UnicodeError) as exc:
+                        logger.exception("scaffold_agent_upgrade_write_failed", extra={"agent_event": "scaffold_agent_upgrade_write_failed", "agent_id": cid, "path": str(target_file), **trace_fields})
+                        actions.append({"kind": "repair_error", "agent_id": cid, "path": str(target_file), "error": str(exc), "applied": False})
                 actions.append({
                     "kind": "upgrade_declarative_agent",
                     "agent_id": cid,
                     "path": str(target_file),
                     "changes": change_tags,
-                    "applied": not dry_run,
+                    "applied": not dry_run and applied,
                 })
 
         # Missing corresponding unit/contract test
@@ -407,15 +435,20 @@ def cure_workspace_scaffold(
             stem = Path(rel_path).stem.replace("-", "_")
             test_path = tests_dir / f"test_{stem}.py"
             if not test_path.exists():
-                actions.append({
+                action = {
                     "kind": "create_contract_test",
                     "agent_id": cid,
                     "path": str(test_path),
-                    "applied": not dry_run,
-                })
+                    "applied": False,
+                }
+                actions.append(action)
                 if not dry_run:
-                    tests_dir.mkdir(parents=True, exist_ok=True)
-                    test_path.write_text(_render_smoke_test(ag["agent_name"], rel_path, kind), encoding="utf-8")
+                    try:
+                        tests_dir.mkdir(parents=True, exist_ok=True)
+                        action["applied"] = write_text_safely(test_path, _render_smoke_test(ag["agent_name"], rel_path, kind), step="create_contract_test")
+                    except OSError as exc:
+                        logger.exception("scaffold_test_creation_failed", extra={"agent_event": "scaffold_test_creation_failed", "agent_id": cid, "path": str(test_path), **trace_fields})
+                        actions.append({"kind": "repair_error", "agent_id": cid, "path": str(test_path), "error": str(exc), "applied": False})
 
         # Code loop agent with code-level defects -> queue for Foundry repair blueprint
         code_defects = failing_ids.intersection(
@@ -425,19 +458,33 @@ def cure_workspace_scaffold(
             code_agents_needing_code_fix.append(ag)
 
     if code_agents_needing_code_fix:
-        bp = _build_repair_blueprint(ws, code_agents_needing_code_fix, rx_by_id)
-        bp_dir = ws / "blueprints"
-        bp_file = bp_dir / f"repair_{_slugify(ws.name)}.json"
-        repair_blueprint_path = str(bp_file)
-        actions.append({
+        action = {
             "kind": "generate_repair_blueprint",
-            "path": repair_blueprint_path,
+            "path": None,
             "target_agents": [a["rel_path"] for a in code_agents_needing_code_fix],
-            "applied": not dry_run,
-        })
-        if not dry_run:
-            bp_dir.mkdir(parents=True, exist_ok=True)
-            bp_file.write_text(json.dumps(bp, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            "applied": False,
+        }
+        try:
+            logger.info("repair_blueprint_generation_started", extra={"agent_event": "repair_blueprint_generation_started", "target_count": len(code_agents_needing_code_fix), **trace_fields})
+            bp = _build_repair_blueprint(ws, code_agents_needing_code_fix, rx_by_id)
+            bp_dir = ws / "blueprints"
+            bp_file = bp_dir / f"repair_{_slugify(ws.name)}.json"
+            action["path"] = str(bp_file)
+            actions.append(action)
+            if dry_run:
+                repair_blueprint_path = str(bp_file)
+            else:
+                bp_dir.mkdir(parents=True, exist_ok=True)
+                serialized = json.dumps(bp, indent=2, ensure_ascii=False) + "\n"
+                if write_text_safely(bp_file, serialized, step="write_repair_blueprint"):
+                    action["applied"] = True
+                    repair_blueprint_path = str(bp_file)
+            logger.info("repair_blueprint_generation_finished", extra={"agent_event": "repair_blueprint_generation_finished", "path": repair_blueprint_path, "applied": action["applied"], **trace_fields})
+        except (OSError, TypeError, ValueError) as exc:
+            logger.exception("repair_blueprint_generation_failed", extra={"agent_event": "repair_blueprint_generation_failed", "target_count": len(code_agents_needing_code_fix), **trace_fields})
+            actions.append({"kind": "repair_error", "step": "generate_repair_blueprint", "error": str(exc), "applied": False})
+
+    logger.info("scaffold_heal_finished", extra={"agent_event": "scaffold_heal_finished", "action_count": len(actions), "dry_run": dry_run, **trace_fields})
 
     return {
         "workspace": str(ws),

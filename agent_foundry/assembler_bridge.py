@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import posixpath
 import shlex
@@ -13,6 +14,46 @@ from typing import Any
 
 DEFAULT_ASSEMBLE_SCRIPT = Path.home() / ".agents" / "skills" / "llm-assemble" / "scripts" / "assemble.py"
 PACKET_HEADERS = ("Objective", "Context", "Workspace", "Ownership", "Completion", "Return")
+logger = logging.getLogger(__name__)
+
+
+def _comment_dry_run(command: str) -> list[str]:
+    """Safely comment out every line of a shell command in dry_run mode."""
+    return [f"# DRY RUN: {line}" for line in command.splitlines() or [""]]
+
+
+def _validate_owned_path_allowlist(blueprint: dict[str, Any]) -> list[str]:
+    """Reject ownership paths containing control chars, backslashes, '..' segments, or escaping the workspace."""
+    workspace = Path(blueprint["workspace_root"]).resolve()
+    allowed: list[str] = []
+    violations: list[str] = []
+    for agent in blueprint["agents"]:
+        for raw_path in agent["owned_paths"]:
+            raw_str = str(raw_path)
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_str) or "\\" in raw_str:
+                violations.append(f"{agent['id']}: invalid characters in owned path {raw_path!r}")
+                continue
+            raw_parts = [p for p in raw_str.split("/") if p]
+            if ".." in raw_parts:
+                violations.append(f"{agent['id']}: parent traversal in owned path {raw_path!r}")
+                continue
+            normalized = _normalize_rel_path(raw_str)
+            candidate = Path(raw_str)
+            if candidate.is_absolute() or not normalized or normalized == ".." or normalized.startswith("../"):
+                violations.append(f"{agent['id']}: unsafe owned path {raw_path!r}")
+                continue
+            try:
+                resolved = (workspace / raw_str).resolve()
+                resolved.relative_to(workspace)
+            except (OSError, RuntimeError, ValueError):
+                violations.append(f"{agent['id']}: owned path escapes workspace {raw_path!r}")
+                continue
+            allowed.append(normalized)
+    if violations:
+        logger.error("assembly_path_guardrail_rejected", extra={"agent_event": "assembly_path_guardrail_rejected", "violations": violations})
+        raise ValueError("Assembly path-safety allowlist rejected paths: " + "; ".join(violations))
+    logger.info("assembly_path_guardrail_passed", extra={"agent_event": "assembly_path_guardrail_passed", "allowlist_count": len(set(allowed))})
+    return allowed
 
 
 def _normalize_rel_path(raw: str) -> str:
@@ -36,6 +77,7 @@ def paths_overlap(path_a: str, path_b: str) -> bool:
 
 def check_assembly_invariants(blueprint: dict[str, Any]) -> dict[str, Any]:
     """Deterministically verify disjoint write ownership and cross-family critique coverage."""
+    logger.info("assembly_invariants_check_started", extra={"agent_event": "assembly_invariants_check_started", "agent_count": len(blueprint.get("agents", []))})
     agents_by_id = {a["id"]: a for a in blueprint["agents"]}
     ownership_collisions: list[dict[str, Any]] = []
     readonly_path_violations: list[dict[str, Any]] = []
@@ -113,7 +155,7 @@ def check_assembly_invariants(blueprint: dict[str, Any]) -> dict[str, Any]:
         or invalid_critic_modes
         or uncritiqued_writers
     )
-    return {
+    result = {
         "passed": passed,
         "ownership_collisions": ownership_collisions,
         "readonly_path_violations": readonly_path_violations,
@@ -122,6 +164,8 @@ def check_assembly_invariants(blueprint: dict[str, Any]) -> dict[str, Any]:
         "invalid_critic_modes": invalid_critic_modes,
         "uncritiqued_writers": uncritiqued_writers,
     }
+    logger.info("assembly_invariants_check_finished", extra={"agent_event": "assembly_invariants_check_finished", "passed": passed, "violation_count": sum(len(v) for k, v in result.items() if k != "passed")})
+    return result
 
 
 def _render_six_field_packet(blueprint: dict[str, Any], stage: dict[str, Any], agent: dict[str, Any]) -> str:
@@ -186,8 +230,12 @@ def probe_assemble_route(
     effort: str = "high",
     different_from: str | None = None,
     assemble_script: Path = DEFAULT_ASSEMBLE_SCRIPT,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Optionally invoke `llm-assemble/scripts/assemble.py route` to inspect live subscription routing."""
+    if dry_run:
+        logger.info("assemble_route_probe_skipped", extra={"agent_event": "assemble_route_probe_skipped", "reason": "dry_run"})
+        return {"available": False, "reason": "dry_run"}
     if not assemble_script.exists():
         return {"available": False, "reason": f"assemble.py not found at {assemble_script}"}
     cmd = [
@@ -209,6 +257,7 @@ def probe_assemble_route(
             return {"available": False, "returncode": proc.returncode, "stderr": proc.stderr.strip()}
         return {"available": True, "route": json.loads(proc.stdout)}
     except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+        logger.exception("assemble_route_probe_failed", extra={"agent_event": "assemble_route_probe_failed"})
         return {"available": False, "reason": str(exc)}
 
 
@@ -218,9 +267,12 @@ def compile_assembly_plan(
     *,
     assemble_script: Path = DEFAULT_ASSEMBLE_SCRIPT,
     probe_live: bool = False,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Generate 6-field task packets, dispatch manifest, and runnable shell plan for llm-assemble."""
     out_path = Path(out_dir)
+    allowlist = _validate_owned_path_allowlist(blueprint)
+    logger.info("assembly_plan_generation_started", extra={"agent_event": "assembly_plan_generation_started", "dry_run": dry_run, "agent_count": len(blueprint["agents"])})
     packets_dir = out_path / "packets"
     dispatch_dir = out_path / "dispatch"
     packets_dir.mkdir(parents=True, exist_ok=True)
@@ -254,6 +306,7 @@ def compile_assembly_plan(
             packet_path = packets_dir / f"{s_idx:02d}_{aid}.packet.md"
             packet_path.write_text(_render_six_field_packet(blueprint, stage, ag), encoding="utf-8")
             packet_files[aid] = str(packet_path)
+            logger.info("assembly_packet_generated", extra={"agent_event": "assembly_packet_generated", "agent_id": aid, "packet_path": str(packet_path)})
 
             args: list[str] = [
                 "python3",
@@ -295,6 +348,7 @@ def compile_assembly_plan(
 
             cmd_str = " ".join(args)
             stage_cmds.append(cmd_str)
+            logger.info("assembly_command_synthesized", extra={"agent_event": "assembly_command_synthesized", "agent_id": aid, "dry_run": dry_run})
 
             node_entry: dict[str, Any] = {
                 "stage_index": s_idx,
@@ -318,23 +372,34 @@ def compile_assembly_plan(
                     mode=ag["mode"],
                     effort=ag["effort"],
                     assemble_script=assemble_script,
+                    dry_run=dry_run,
                 )
             dispatch_nodes.append(node_entry)
 
         if stage["parallel"] and len(stage_cmds) > 1:
-            for c in stage_cmds:
-                script_lines.append(f"{c} &")
-            script_lines.append("wait")
+            if dry_run:
+                for command in stage_cmds:
+                    script_lines.extend(_comment_dry_run(f"{command} &"))
+            else:
+                for c in stage_cmds:
+                    script_lines.append(f"{c} &")
+                script_lines.append("wait")
         else:
-            script_lines.extend(stage_cmds)
+            if dry_run:
+                for command in stage_cmds:
+                    script_lines.extend(_comment_dry_run(command))
+            else:
+                script_lines.extend(stage_cmds)
         script_lines.append("")
 
     if gate_pairs:
         script_lines.append("# --- Deterministic Cross-Family Done Gates ---")
         for pair in gate_pairs:
-            script_lines.append(
-                f'python3 "$ASSEMBLE_PY" gate --builder "$RUN_ROOT/{pair["builder"]}" --critic "$RUN_ROOT/{pair["critic"]}"'
-            )
+            gate_command = f'python3 "$ASSEMBLE_PY" gate --builder "$RUN_ROOT/{pair["builder"]}" --critic "$RUN_ROOT/{pair["critic"]}"'
+            if dry_run:
+                script_lines.extend(_comment_dry_run(gate_command))
+            else:
+                script_lines.append(gate_command)
         script_lines.append("")
 
     run_script_path = dispatch_dir / "run_assembly.sh"
@@ -349,10 +414,13 @@ def compile_assembly_plan(
         "invariants": invariants,
         "nodes": dispatch_nodes,
         "gate_pairs": gate_pairs,
+        "dry_run": dry_run,
+        "owned_path_allowlist": allowlist,
         "run_script": str(run_script_path),
     }
     manifest_path = dispatch_dir / "dispatch_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    logger.info("assembly_plan_generation_finished", extra={"agent_event": "assembly_plan_generation_finished", "dry_run": dry_run, "packet_count": len(packet_files), "run_script": str(run_script_path)})
 
     return {
         "invariants": invariants,
@@ -361,4 +429,5 @@ def compile_assembly_plan(
         "run_script": str(run_script_path),
         "gate_pairs": gate_pairs,
         "nodes": dispatch_nodes,
+        "dry_run": dry_run,
     }

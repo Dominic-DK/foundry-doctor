@@ -13,7 +13,8 @@
   <a href="./README.md">English</a> ·
   <a href="./README.ko.md">한국어</a> ·
   <a href="./README.ja.md">日本語</a> ·
-  <strong>简体中文</strong>
+  <strong>简体中文</strong> ·
+  <a href="https://dominic-dk.github.io/foundry-doctor/">在线 NDA 演示</a>
 </p>
 
 ---

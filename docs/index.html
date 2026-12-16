@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>foundry-doctor — Multi-Runtime Agent Build, 5-Axis Audit &amp; Auto-Cure Plugin</title>
+<meta name="description" content="One-shot multi-runtime plugin combining agent-foundry and agent-doctor for Claude Code, OpenAI Codex, Google Antigravity, and Gemini CLI.">
+<style>
+  :root {
+    --bg: #0b1220; --surface: #111c2e; --surface-2: #18263d; --border: #243652;
+    --text: #f8fafc; --muted: #94a3b8; --emerald: #10b981; --emerald-soft: rgba(16,185,129,0.14);
+    --sky: #38bdf8; --violet: #a78bfa; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.65; font-variant-numeric: tabular-nums; }
+  a { color: var(--sky); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 80px; }
+  nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 28px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; color: var(--text); }
+  .badge { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; padding: 3px 9px; border-radius: 999px; background: var(--emerald-soft); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+  .nav-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 10px; font-weight: 600; font-size: 0.88rem; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .12s, border-color .15s; }
+  .btn:hover { text-decoration: none; border-color: var(--sky); transform: translateY(-1px); }
+  .btn-primary { background: var(--emerald); color: #052e16; border-color: var(--emerald); }
+  .btn-primary:hover { border-color: #6ee7b7; }
+  .hero { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: center; margin-bottom: 28px; }
+  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; } }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.025em; }
+  .lead { color: var(--muted); margin: 0 0 18px; }
+  .cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 20px; }
+  .card h2 { margin: 0 0 12px; font-size: 1.12rem; }
+  .share-card-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; text-align: center; }
+  .share-card-box img { max-width: 100%; height: auto; border-radius: 10px; display: block; margin: 0 auto; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .stage { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+  .stage .tag { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; font-weight: 700; margin-bottom: 6px; display: block; }
+  .stage h3 { margin: 0 0 6px; font-size: 0.98rem; }
+  .stage p { margin: 0; font-size: 0.86rem; color: var(--muted); }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 10px; }
+  .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .kpi small { display: block; color: var(--muted); font-size: 0.78rem; }
+  .kpi strong { font-size: 1.38rem; color: #6ee7b7; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer; font-weight: 600; font-size: 0.84rem; }
+  .tab.active { background: var(--emerald-soft); color: #6ee7b7; border-color: var(--emerald); }
+  .code-wrap { position: relative; }
+  pre { background: #070d18; padding: 14px 16px; border-radius: 10px; overflow-x: auto; border: 1px solid var(--border); font-size: 0.84rem; color: #e2e8f0; margin: 0; }
+  .copy-btn { position: absolute; top: 8px; right: 8px; padding: 5px 10px; font-size: 0.76rem; }
+  .dropzone { border: 2px dashed var(--border); border-radius: 12px; padding: 28px; text-align: center; cursor: pointer; background: var(--surface-2); transition: border-color .15s; }
+  .dropzone:hover, .dropzone.drag { border-color: var(--emerald); }
+  .hidden { display: none; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.86rem; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 700; }
+  .muted { color: var(--muted); font-size: 0.86rem; }
+  footer { text-align: center; color: var(--muted); font-size: 0.82rem; margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <div class="brand">
+      <span>foundry-doctor</span>
+      <span class="badge">v0.2.0 · Zero-Dep</span>
+    </div>
+    <div class="nav-actions">
+      <button id="lang-toggle" class="btn" type="button">한국어</button>
+      <a class="btn" href="./demo-dashboard-nda.html" data-i18n="nav_demo">Live NDA Demo</a>
+      <a class="btn btn-primary" href="https://github.com/Dominic-DK/foundry-doctor" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div>
+      <h1 data-i18n="hero_title">One-Shot Agent Build, 5-Axis Audit &amp; Auto-Cure Plugin</h1>
+      <p class="lead" data-i18n="hero_lead">Unifies agent-foundry and agent-doctor into one Python 3.9+ stdlib polyglot plugin for Claude Code, OpenAI Codex, Google Antigravity, and Gemini CLI. No roleplay theater — disjoint ownership, cross-family critique, deterministic 5-axis gating, and NDA-safe dashboards.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="./demo-dashboard-nda.html" data-i18n="cta_demo">Open Live 50-Agent NDA Dashboard</a>
+        <a class="btn" href="https://github.com/Dominic-DK/foundry-doctor#readme" target="_blank" rel="noopener" data-i18n="cta_docs">Read Docs (EN · KO · JA · ZH)</a>
+      </div>
+    </div>
+    <div class="share-card-box">
+      <img src="./share-card.svg" alt="NDA-verified 50-agent dual-machine summary card">
+      <p class="muted" style="margin:8px 0 0;" data-i18n="card_caption">Real dual-Mac 50-agent fleet audit card (verified 0 path/repo/secret leaks).</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="loop_title">Closed-Loop Engineering Pipeline</h2>
+    <div class="grid-4">
+      <div class="stage">
+        <span class="tag" style="color:#34d399;">01 · FORGE</span>
+        <h3 data-i18n="s1_t">Decompose &amp; Scaffold</h3>
+        <p data-i18n="s1_d">Disjoint owned paths, cross-family critics, contract tests, and hygiene files ready for 80/80 design score.</p>
+      </div>
+      <div class="stage">
+        <span class="tag" style="color:#38bdf8;">02 · AUDIT</span>
+        <h3 data-i18n="s2_t">5-Axis &amp; NDA Gate</h3>
+        <p data-i18n="s2_d">Separates 80.0 Design Readiness from 20.0 Operational Maturity honestly. Exports clean NDA dashboards.</p>
+      </div>
+      <div class="stage">
+        <span class="tag" style="color:#c4b5fd;">03 · CURE</span>
+        <h3 data-i18n="s3_t">Non-Destructive Fix</h3>
+        <p data-i18n="s3_d">Repairs missing tests, contracts, and specs safely or generates repair blueprints with Before -> After deltas.</p>
+      </div>
+      <div class="stage">
+        <span class="tag" style="color:#fcd34d;">04 · GUARD &amp; MERGE</span>
+        <h3 data-i18n="s4_t">Hardened Runtime</h3>
+        <p data-i18n="s4_d">Cross-family auth failover, host pre-critic verification, SIGSEGV circuit breaker, and multi-machine fleet merge.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="bench_title">Verified Bottom-Up Evidence</h2>
+    <div class="kpi-row">
+      <div class="kpi"><small data-i18n="k1_l">Fault-Injection Repair (crew-desk)</small><strong>39.0 -&gt; 85.0</strong><small>0/6 -&gt; 6/6 fault survival</small></div>
+      <div class="kpi"><small data-i18n="k2_l">Dual-Mac Merged Fleet</small><strong>50 Agents</strong><small>84.2 / 100 (Tier A · 0 NDA leaks)</small></div>
+      <div class="kpi"><small data-i18n="k3_l">Freshly Forged Team Design</small><strong>80.0 / 80.0</strong><small>Maturity honestly starts at 0.0</small></div>
+      <div class="kpi"><small data-i18n="k4_l">External Dependencies</small><strong>0 Packages</strong><small>Python 3.9+ stdlib · 30/30 tests</small></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="install_title">Install on Your Runtime</h2>
+    <div class="tabs" id="rt-tabs">
+      <button class="tab active" data-rt="claude" type="button">Claude Code</button>
+      <button class="tab" data-rt="codex" type="button">OpenAI Codex</button>
+      <button class="tab" data-rt="agy" type="button">Antigravity (agy)</button>
+      <button class="tab" data-rt="gemini" type="button">Gemini CLI</button>
+    </div>
+    <div class="code-wrap">
+      <pre id="install-code">/plugin install foundry-doctor --marketplace Dominic-DK/foundry-doctor</pre>
+      <button id="copy-install" class="btn copy-btn" type="button">Copy</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="viewer_title">Browser-Only Local Viewer (Zero Server Upload)</h2>
+    <p class="muted" data-i18n="viewer_desc">Drop any locally generated <code>audit-nda.json</code> or <code>audit.json</code> here to inspect summary KPIs and top agents entirely inside your browser memory.</p>
+    <div id="dropzone" class="dropzone">
+      <strong data-i18n="drop_hint">Drag &amp; drop audit-nda.json here or click to select</strong>
+      <input id="file-input" type="file" accept=".json" class="hidden">
+    </div>
+    <div id="viewer-out" class="hidden" style="margin-top:16px;">
+      <div class="kpi-row" id="v-kpis"></div>
+      <table>
+        <thead><tr><th>Agent</th><th>Kind</th><th>Design / 80</th><th>Total / 100</th><th>Tier</th></tr></thead>
+        <tbody id="v-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    MIT License · Built by <a href="https://github.com/Dominic-DK" target="_blank" rel="noopener">Dominic-DK</a> ·
+    <a href="https://github.com/Dominic-DK/foundry-doctor" target="_blank" rel="noopener">Repository</a> ·
+    <a href="./demo-dashboard-nda.html">Live 50-Agent NDA Demo</a>
+  </footer>
+</div>
+
+<script>
+const CMDS = {
+  claude: "/plugin install foundry-doctor --marketplace Dominic-DK/foundry-doctor",
+  codex: "git clone https://github.com/Dominic-DK/foundry-doctor.git\ncd foundry-doctor && python3 -m foundry_doctor install --runtime codex",
+  agy: "git clone https://github.com/Dominic-DK/foundry-doctor.git\ncd foundry-doctor && python3 -m foundry_doctor install --runtime agy",
+  gemini: "gemini extensions install https://github.com/Dominic-DK/foundry-doctor"
+};
+
+const I18N = {
+  en: {
+    toggle: "한국어", nav_demo: "Live NDA Demo",
+    hero_title: "One-Shot Agent Build, 5-Axis Audit & Auto-Cure Plugin",
+    hero_lead: "Unifies agent-foundry and agent-doctor into one Python 3.9+ stdlib polyglot plugin for Claude Code, OpenAI Codex, Google Antigravity, and Gemini CLI. No roleplay theater — disjoint ownership, cross-family critique, deterministic 5-axis gating, and NDA-safe dashboards.",
+    cta_demo: "Open Live 50-Agent NDA Dashboard", cta_docs: "Read Docs (EN · KO · JA · ZH)",
+    card_caption: "Real dual-Mac 50-agent fleet audit card (verified 0 path/repo/secret leaks).",
+    loop_title: "Closed-Loop Engineering Pipeline",
+    s1_t: "Decompose & Scaffold", s1_d: "Disjoint owned paths, cross-family critics, contract tests, and hygiene files ready for 80/80 design score.",
+    s2_t: "5-Axis & NDA Gate", s2_d: "Separates 80.0 Design Readiness from 20.0 Operational Maturity honestly. Exports clean NDA dashboards.",
+    s3_t: "Non-Destructive Fix", s3_d: "Repairs missing tests, contracts, and specs safely or generates repair blueprints with Before -> After deltas.",
+    s4_t: "Hardened Runtime", s4_d: "Cross-family auth failover, host pre-critic verification, SIGSEGV circuit breaker, and multi-machine fleet merge.",
+    bench_title: "Verified Bottom-Up Evidence",
+    k1_l: "Fault-Injection Repair (crew-desk)", k2_l: "Dual-Mac Merged Fleet", k3_l: "Freshly Forged Team Design", k4_l: "External Dependencies",
+    install_title: "Install on Your Runtime",
+    viewer_title: "Browser-Only Local Viewer (Zero Server Upload)",
+    viewer_desc: "Drop any locally generated audit-nda.json or audit.json here to inspect summary KPIs and top agents entirely inside your browser memory.",
+    drop_hint: "Drag & drop audit-nda.json here or click to select"
+  },
+  ko: {
+    toggle: "English", nav_demo: "NDA 라이브 데모",
+    hero_title: "원큐 에이전트 제작 · 5축 진단 · 비파괴 수리 통합 플러그인",
+    hero_lead: "agent-foundry와 agent-doctor를 Python 3.9+ 표준 라이브러리 단일 패키지로 묶어 Claude Code, OpenAI Codex, Google Antigravity, Gemini CLI 네 런타임에서 동시에 동작합니다. 가상 회사 역할극 대신 배타적 파일 소유권, 이종 모델 교차 비평, 결정론 5축 게이트, NDA 안전 대시보드에 집중합니다.",
+    cta_demo: "50개 에이전트 NDA 라이브 대시보드 열기", cta_docs: "문서 보기 (영·한·일·중)",
+    card_caption: "집·회사 듀얼 맥북 50개 실전 에이전트 통합 결과 카드 (경로·저장소·시크릿 누출 0건 검증).",
+    loop_title: "닫힌 엔지니어링 파이프라인",
+    s1_t: "분해 · 스캐폴딩", s1_d: "배타적 소유 경로, 타 모델 패밀리 비평가, 단위 계약 테스트와 위생 파일을 생성해 설계 80/80을 바로 검증합니다.",
+    s2_t: "5축 감사 · NDA 게이트", s2_d: "설계 80점과 실사용 성숙도 20점을 정직하게 분리하고, 화이트리스트 기반 NDA 대시보드를 생성합니다.",
+    s3_t: "비파괴 자동 수리", s3_d: "기존 로직을 해치지 않고 누락된 테스트·계약·섹션을 보강하거나 수리 블루프린트를 만들어 전후 점수 변화를 증명합니다.",
+    s4_t: "실전 안정화 런타임", s4_d: "OAuth 만료 시 이종 패밀리 페일오버, 호스트 사전 검증 스냅샷, SIGSEGV 서킷 브레이커, 다중 머신 병합을 지원합니다.",
+    bench_title: "실전 바텀업 검증 지표",
+    k1_l: "장애 주입 수리 (crew-desk)", k2_l: "듀얼 맥북 통합 플릿", k3_l: "신규 생성 팀 설계 점수", k4_l: "외부 패키지 의존성",
+    install_title: "런타임별 원라인 설치",
+    viewer_title: "브라우저 로컬 뷰어 (서버 전송 없음)",
+    viewer_desc: "로컬에서 생성한 audit-nda.json 또는 audit.json 파일을 아래에 드래그하면 브라우저 메모리에서만 요약 지표와 상위 에이전트를 렌더링합니다.",
+    drop_hint: "audit-nda.json 파일을 여기에 드래그하거나 클릭해 선택하세요"
+  }
+};
+
+let lang = "en";
+const langBtn = document.getElementById("lang-toggle");
+langBtn.addEventListener("click", () => {
+  lang = lang === "en" ? "ko" : "en";
+  langBtn.textContent = I18N[lang].toggle;
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const k = el.getAttribute("data-i18n");
+    if (I18N[lang][k]) el.textContent = I18N[lang][k];
+  });
+});
+
+const pre = document.getElementById("install-code");
+document.querySelectorAll("#rt-tabs .tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#rt-tabs .tab").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    pre.textContent = CMDS[btn.dataset.rt];
+  });
+});
+
+document.getElementById("copy-install").addEventListener("click", async (e) => {
+  try {
+    await navigator.clipboard.writeText(pre.textContent);
+    e.target.textContent = "Copied!";
+    setTimeout(() => { e.target.textContent = "Copy"; }, 1400);
+  } catch (_) {}
+});
+
+const dz = document.getElementById("dropzone");
+const fi = document.getElementById("file-input");
+dz.addEventListener("click", () => fi.click());
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("drag"); if (e.dataTransfer.files[0]) loadJson(e.dataTransfer.files[0]); });
+fi.addEventListener("change", () => { if (fi.files[0]) loadJson(fi.files[0]); });
+
+function loadJson(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      const s = data.summary || {};
+      const agents = data.live_agents || [];
+      document.getElementById("v-kpis").innerHTML =
+        `<div class="kpi"><small>Live Agents</small><strong>${s.live_agents_count ?? agents.length}</strong></div>` +
+        `<div class="kpi"><small>Overall Score</small><strong>${s.overall_score ?? "-"} / 100</strong></div>` +
+        `<div class="kpi"><small>Tier</small><strong>${s.overall_tier ?? "-"}</strong></div>`;
+      const tbody = document.getElementById("v-tbody");
+      tbody.innerHTML = "";
+      agents.slice(0, 30).forEach((a) => {
+        const sc = a.score || {};
+        const ax = sc.axes || {};
+        const dt = sc.design_total ?? ((ax.contract_determinism||0)+(ax.control_safety||0)+(ax.observability_recovery||0)+(ax.harness_modularity||0)).toFixed(1);
+        const tr = document.createElement("tr");
+        [a.agent_name || "-", a.kind || "-", dt, sc.total ?? "-", sc.tier || "-"].forEach((val) => {
+          const td = document.createElement("td");
+          td.textContent = String(val);
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      document.getElementById("viewer-out").classList.remove("hidden");
+    } catch (err) {
+      alert("Invalid JSON: " + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+</script>
+</body>
+</html>

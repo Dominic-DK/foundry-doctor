@@ -161,6 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     pi = sub.add_parser("install", help="Install, inspect, or uninstall local runtime registrations.")
     pi.add_argument("--runtime", choices=["all", "agy", "claude", "codex", "gemini"], default="all")
+    pi.add_argument("--all", action="store_true", help="Alias for --runtime all.")
     pi.add_argument("--status", action="store_true", help="Show local installation status.")
     pi.add_argument("--uninstall", action="store_true", help="Remove local registrations.")
     pi.add_argument("--dry-run", action="store_true", help="Preview installation steps.")

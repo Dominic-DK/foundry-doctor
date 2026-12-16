@@ -1,0 +1,44 @@
+{
+  "name": "foundry-doctor",
+  "version": "0.1.0",
+  "description": "One-shot agent-foundry + agent-doctor build, audit, prescribe, and cure pipeline for multi-agent harnesses.",
+  "author": {
+    "name": "Dominic-DK",
+    "url": "https://github.com/Dominic-DK"
+  },
+  "homepage": "https://github.com/Dominic-DK/foundry-doctor",
+  "repository": "https://github.com/Dominic-DK/foundry-doctor",
+  "license": "MIT",
+  "keywords": [
+    "agent-foundry",
+    "agent-doctor",
+    "harness",
+    "multi-agent",
+    "audit",
+    "prescribe",
+    "cure"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Foundry Doctor",
+    "shortDescription": "Build and audit agents in one shot",
+    "longDescription": "Decompose natural-language goals into disjoint-ownership agent teams, materialize contract-tested harnesses, run deterministic 5-axis agent-doctor audits with NDA dashboards, and apply non-destructive scaffold or multi-model repairs.",
+    "developerName": "Dominic-DK",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/Dominic-DK/foundry-doctor",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": [
+      "이 프로젝트에 코드 리뷰와 보안 감사를 분리한 에이전트 팀을 원큐로 만들고 닥터 5축 검증까지 돌려줘",
+      "현재 워크스페이스 에이전트들을 5축 진단하고 처방서를 뽑아줘",
+      "미달된 에이전트 항목을 안전하게 수리하고 전후 점수 변화를 보여줘"
+    ],
+    "brandColor": "#10B981",
+    "screenshots": []
+  }
+}

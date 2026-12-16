@@ -1,0 +1,192 @@
+{
+  "project_name": "parallel-refactor-demo",
+  "goal": "코어 모듈과 테스트를 배타적 경로로 병렬 구현하고 서로 다른 모델 패밀리로 교차 비평한다.",
+  "domain": "software-engineering",
+  "gear": "modular",
+  "execution_mode": "hybrid",
+  "team_pattern": "fanout-fanin",
+  "workspace_root": ".",
+  "redaction_terms": [],
+  "shared_contracts": [],
+  "skills": [
+    {
+      "id": "scoped-builder",
+      "description": "할당된 소유 경로 안에서만 코드와 테스트를 구현하고 검증 명령을 실행한다.",
+      "triggers": {
+        "should_trigger": ["격리 구현", "모듈 리팩터링"],
+        "near_miss_do_not_trigger": ["코드 리뷰만"]
+      },
+      "principles": [
+        {
+          "rule": "owned_paths 외부 파일은 절대 수정하지 않는다.",
+          "why": "병렬 실행 시 파일 충돌과 소유권 위반을 막기 위해서다."
+        }
+      ],
+      "steps": ["계약 확인", "구현", "테스트 실행"],
+      "references": []
+    },
+    {
+      "id": "cross-critic",
+      "description": "빌더와 다른 모델 패밀리로 변경 파일을 전수 열람해 review-json 판정을 반환한다.",
+      "triggers": {
+        "should_trigger": ["교차 비평", "게이트 판정"],
+        "near_miss_do_not_trigger": ["직접 코드 수정"]
+      },
+      "principles": [
+        {
+          "rule": "빌더가 바꾼 모든 파일을 읽고 path:line 근거로만 판정한다.",
+          "why": "읽지 않은 파일이 남으면 완료 게이트가 자동으로 실패한다."
+        }
+      ],
+      "steps": ["변경 파일 열람", "불변식 검토", "review-json 출력"],
+      "references": []
+    }
+  ],
+  "agents": [
+    {
+      "id": "core-builder",
+      "role_title": "Core Logic Builder",
+      "summary": "src/core 경로의 비즈니스 로직을 구현한다.",
+      "archetype": "pipeline-operator",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6.2-sol",
+      "family": "openai",
+      "effort": "high",
+      "mode": "write",
+      "owned_paths": ["src/core"],
+      "skill_ids": ["scoped-builder"],
+      "io_contract": {
+        "input_schema": "UserIntent + Contracts",
+        "output_schema": "CoreCodeDiff",
+        "artifact_pattern": "_workspace/core-builder.md"
+      },
+      "bounds": {
+        "timeout_sec": 480,
+        "max_steps": 24,
+        "max_budget_usd": 4.0,
+        "forbidden_actions": ["src/core 외부 수정 금지"]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/core-builder.jsonl",
+        "recovery_policy": "실패 시 1회 수정 재시도 후 리드 보고"
+      },
+      "verification_commands": ["python3 -m unittest discover -s tests"],
+      "critic_of": null,
+      "has_unit_test": true
+    },
+    {
+      "id": "ui-builder",
+      "role_title": "UI Module Builder",
+      "summary": "src/ui 경로의 화면 모듈을 병렬 구현한다.",
+      "archetype": "swarm-commander",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6.2-sol",
+      "family": "openai",
+      "effort": "high",
+      "mode": "write",
+      "owned_paths": ["src/ui"],
+      "skill_ids": ["scoped-builder"],
+      "io_contract": {
+        "input_schema": "UserIntent + Contracts",
+        "output_schema": "UICodeDiff",
+        "artifact_pattern": "_workspace/ui-builder.md"
+      },
+      "bounds": {
+        "timeout_sec": 480,
+        "max_steps": 24,
+        "max_budget_usd": 4.0,
+        "forbidden_actions": ["src/ui 외부 수정 금지"]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/ui-builder.jsonl",
+        "recovery_policy": "실패 시 1회 수정 재시도 후 리드 보고"
+      },
+      "verification_commands": ["python3 -m unittest discover -s tests"],
+      "critic_of": null,
+      "has_unit_test": true
+    },
+    {
+      "id": "core-critic",
+      "role_title": "Core Cross-Family Critic",
+      "summary": "Anthropic 패밀리로 코어 빌더의 변경 파일을 읽기 전용 교차 검증한다.",
+      "archetype": "harness-architect",
+      "kind": "active-subagent",
+      "backend": "claude",
+      "model": "opus",
+      "family": "anthropic",
+      "effort": "high",
+      "mode": "read-only",
+      "owned_paths": [],
+      "skill_ids": ["cross-critic"],
+      "io_contract": {
+        "input_schema": "CoreBuilderReport",
+        "output_schema": "ReviewJSON",
+        "artifact_pattern": "_workspace/core-critic.json"
+      },
+      "bounds": {
+        "timeout_sec": 360,
+        "max_steps": 16,
+        "max_budget_usd": 3.0,
+        "forbidden_actions": ["파일 수정 금지"]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/core-critic.jsonl",
+        "recovery_policy": "인증·할당량 오류 시 즉시 보고"
+      },
+      "verification_commands": ["assemble.py gate --builder runs/core-builder --critic runs/core-critic"],
+      "critic_of": "core-builder",
+      "has_unit_test": true
+    },
+    {
+      "id": "ui-critic",
+      "role_title": "UI Cross-Family Critic",
+      "summary": "Google 패밀리로 UI 빌더의 변경 파일을 읽기 전용 교차 검증한다.",
+      "archetype": "harness-architect",
+      "kind": "active-subagent",
+      "backend": "agy",
+      "model": "gemini-4-carbon-high",
+      "family": "google",
+      "effort": "high",
+      "mode": "read-only",
+      "owned_paths": [],
+      "skill_ids": ["cross-critic"],
+      "io_contract": {
+        "input_schema": "UIBuilderReport",
+        "output_schema": "ReviewJSON",
+        "artifact_pattern": "_workspace/ui-critic.json"
+      },
+      "bounds": {
+        "timeout_sec": 360,
+        "max_steps": 16,
+        "max_budget_usd": 3.0,
+        "forbidden_actions": ["파일 수정 금지"]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/ui-critic.jsonl",
+        "recovery_policy": "인증·할당량 오류 시 즉시 보고"
+      },
+      "verification_commands": ["assemble.py gate --builder runs/ui-builder --critic runs/ui-critic"],
+      "critic_of": "ui-builder",
+      "has_unit_test": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "stage-01-build",
+      "name": "병렬 격리 구현",
+      "execution_mode": "workflow",
+      "parallel": true,
+      "agent_ids": ["core-builder", "ui-builder"]
+    },
+    {
+      "id": "stage-02-critique",
+      "name": "타 패밀리 교차 비평",
+      "execution_mode": "workflow",
+      "parallel": true,
+      "agent_ids": ["core-critic", "ui-critic"]
+    }
+  ],
+  "evolution_history": []
+}

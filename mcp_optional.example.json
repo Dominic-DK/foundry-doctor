@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "foundry-doctor": {
+      "command": "foundry-doctor",
+      "args": ["mcp"]
+    }
+  }
+}

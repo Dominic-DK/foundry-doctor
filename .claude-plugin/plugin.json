@@ -1,0 +1,26 @@
+{
+  "name": "foundry-doctor",
+  "version": "0.1.0",
+  "description": "One-shot agent-foundry + agent-doctor pipeline plugin: decompose agent teams, materialize 80/80-ready harnesses with contract tests, audit 5 design/maturity axes, prescribe fixes, and cure regressions across Claude Code, Codex, Antigravity, and Gemini CLI.",
+  "author": {
+    "name": "Dominic-DK",
+    "url": "https://github.com/Dominic-DK"
+  },
+  "homepage": "https://github.com/Dominic-DK/foundry-doctor",
+  "repository": "https://github.com/Dominic-DK/foundry-doctor",
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": [
+    "agent-foundry",
+    "agent-doctor",
+    "harness",
+    "multi-agent",
+    "audit",
+    "prescription",
+    "autofix",
+    "claude-code-plugin",
+    "codex-plugin",
+    "antigravity-plugin",
+    "gemini-extension"
+  ]
+}

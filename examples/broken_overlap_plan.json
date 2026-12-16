@@ -1,0 +1,91 @@
+{
+  "project_name": "broken-overlap-demo",
+  "goal": "경로 충돌(src vs src/ui.ts)과 동일 모델 패밀리 자가 비평이 스폰 전에 차단되는지 검증하는 결함 플랜",
+  "domain": "qa-fixture",
+  "gear": "ephemeral",
+  "execution_mode": "workflow",
+  "team_pattern": "fanout-fanin",
+  "workspace_root": ".",
+  "redaction_terms": [],
+  "shared_contracts": [],
+  "skills": [],
+  "agents": [
+    {
+      "id": "writer-a",
+      "role_title": "Writer A",
+      "summary": "src 전체를 수정하는 빌더",
+      "archetype": "minimalist-loop",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6.2-sol",
+      "family": "openai",
+      "effort": "high",
+      "mode": "write",
+      "owned_paths": ["src"],
+      "skill_ids": [],
+      "io_contract": {"input_schema": "", "output_schema": "", "artifact_pattern": ""},
+      "bounds": {"timeout_sec": null, "max_steps": null, "max_budget_usd": null, "forbidden_actions": []},
+      "observability": {"log_path": "", "recovery_policy": ""},
+      "verification_commands": [],
+      "critic_of": null,
+      "has_unit_test": false
+    },
+    {
+      "id": "writer-b",
+      "role_title": "Writer B",
+      "summary": "src/ui.ts를 동시에 수정하는 빌더",
+      "archetype": "minimalist-loop",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6.2-sol",
+      "family": "openai",
+      "effort": "high",
+      "mode": "write",
+      "owned_paths": ["src/ui.ts"],
+      "skill_ids": [],
+      "io_contract": {"input_schema": "", "output_schema": "", "artifact_pattern": ""},
+      "bounds": {"timeout_sec": null, "max_steps": null, "max_budget_usd": null, "forbidden_actions": []},
+      "observability": {"log_path": "", "recovery_policy": ""},
+      "verification_commands": [],
+      "critic_of": null,
+      "has_unit_test": false
+    },
+    {
+      "id": "same-family-critic",
+      "role_title": "Self Critic",
+      "summary": "빌더와 같은 openai 패밀리로 셀프 리뷰하는 비평가",
+      "archetype": "harness-architect",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6.2-sol",
+      "family": "openai",
+      "effort": "high",
+      "mode": "read-only",
+      "owned_paths": [],
+      "skill_ids": [],
+      "io_contract": {"input_schema": "Diff", "output_schema": "ReviewJSON", "artifact_pattern": "_workspace/rev.json"},
+      "bounds": {"timeout_sec": 300, "max_steps": 10, "max_budget_usd": 2.0, "forbidden_actions": ["수정 금지"]},
+      "observability": {"log_path": "_workspace/logs/critic.jsonl", "recovery_policy": "중단 보고"},
+      "verification_commands": ["echo ok"],
+      "critic_of": "writer-a",
+      "has_unit_test": false
+    }
+  ],
+  "stages": [
+    {
+      "id": "stage-01-overlap",
+      "name": "충돌하는 병렬 쓰기",
+      "execution_mode": "workflow",
+      "parallel": true,
+      "agent_ids": ["writer-a", "writer-b"]
+    },
+    {
+      "id": "stage-02-bad-critic",
+      "name": "동일 패밀리 자가 비평",
+      "execution_mode": "subagent",
+      "parallel": false,
+      "agent_ids": ["same-family-critic"]
+    }
+  ],
+  "evolution_history": []
+}

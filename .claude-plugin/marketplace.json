@@ -1,0 +1,16 @@
+{
+  "name": "foundry-doctor-marketplace",
+  "description": "agent-foundry와 agent-doctor를 하나로 통합한 원큐 에이전트 제작·진단·처방·수리 플러그인 마켓플레이스",
+  "owner": {
+    "name": "Dominic-DK",
+    "url": "https://github.com/Dominic-DK"
+  },
+  "plugins": [
+    {
+      "name": "foundry-doctor",
+      "source": "./",
+      "description": "의도 분해, 모듈 스캐폴딩, 계약 테스트 생성, 5축 결정론 진단·처방, 비파괴 자동 수리, 교차 비평 스폰까지 한 번에 실행하는 멀티 런타임 통합 플러그인.",
+      "version": "0.1.0"
+    }
+  ]
+}

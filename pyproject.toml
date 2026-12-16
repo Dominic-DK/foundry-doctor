@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "foundry-doctor"
+version = "0.1.0"
+description = "Unified multi-runtime plugin combining agent-foundry and agent-doctor into a one-shot build, inspect, prescribe, and cure pipeline."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Dominic-DK" }]
+dependencies = []
+
+[project.scripts]
+foundry-doctor = "foundry_doctor.cli:main"
+agent-foundry = "agent_foundry.cli:main"
+agent-doctor = "agent_doctor.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["foundry_doctor*", "agent_foundry*", "agent_doctor*"]

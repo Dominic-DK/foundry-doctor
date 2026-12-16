@@ -1,0 +1,6 @@
+{
+  "name": "foundry-doctor",
+  "version": "0.1.0",
+  "description": "One-shot agent-foundry + agent-doctor build, audit, prescribe, and cure pipeline.",
+  "contextFileName": "GEMINI.md"
+}

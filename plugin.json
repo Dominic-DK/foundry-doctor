@@ -1,0 +1,12 @@
+{
+  "name": "foundry-doctor",
+  "author": {
+    "name": "Dominic-DK",
+    "url": "https://github.com/Dominic-DK"
+  },
+  "homepage": "https://github.com/Dominic-DK/foundry-doctor",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dominic-DK/foundry-doctor"
+  }
+}

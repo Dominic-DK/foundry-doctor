@@ -1,0 +1,275 @@
+{
+  "project_name": "agent-doctor-prescribe",
+  "goal": "agent-doctor에 진단 결과(audit.json)를 읽어 결함별 예상 회복 점수, 구체적 패치 스니펫, 에이전트 수리 프롬프트를 생성하는 prescribe 모듈과 CLI, 단위 테스트를 구현하고 3개 모델 패밀리 교차 검증을 통과한다.",
+  "domain": "agent-diagnostics",
+  "gear": "modular",
+  "execution_mode": "hybrid",
+  "team_pattern": "pipeline",
+  "workspace_root": ".",
+  "redaction_terms": [],
+  "shared_contracts": [
+    "agent_doctor/scorer.py"
+  ],
+  "skills": [
+    {
+      "id": "scoped-builder",
+      "description": "할당된 소유 경로 안에서만 코드와 단위 테스트를 구현하고 실제로 테스트를 실행해 검증한다.",
+      "triggers": {
+        "should_trigger": ["격리 구현", "기능 추가"],
+        "near_miss_do_not_trigger": ["코드 리뷰만"]
+      },
+      "principles": [
+        {
+          "rule": "할당된 owned_paths 바깥의 파일은 절대 수정하지 않는다.",
+          "why": "워크트리 격리 검증에서 소유권 위반으로 변경분이 폐기된다."
+        }
+      ],
+      "steps": ["공유 계약 확인", "배정 경로 내 구현", "단위 테스트 실행"],
+      "references": []
+    },
+    {
+      "id": "cross-critic",
+      "description": "빌더와 다른 모델 패밀리로 변경 파일 전부를 읽기 전용 검토하고 review-json 판정을 반환한다.",
+      "triggers": {
+        "should_trigger": ["교차 비평", "게이트 판정"],
+        "near_miss_do_not_trigger": ["직접 코드 수정"]
+      },
+      "principles": [
+        {
+          "rule": "빌더가 수정한 모든 파일을 직접 열람한 뒤 path:line 근거로만 판정한다.",
+          "why": "미열람 파일이 남으면 assemble.py gate가 실패한다."
+        }
+      ],
+      "steps": ["변경 파일 전수 열람", "계약·엣지 케이스 대조", "review-json 반환"],
+      "references": []
+    },
+    {
+      "id": "doctor-prescription-spec",
+      "description": "agent-doctor v5.0 audit.json의 live_agents 체크 항목을 분석해 축별 회복 점수, 유형별 패치 스니펫, 수리 프롬프트를 생성하는 처방 규칙.",
+      "triggers": {
+        "should_trigger": ["agent-doctor prescribe 구현", "진단 처방전 생성 로직 검토"],
+        "near_miss_do_not_trigger": ["대시보드 CSS 수정", "채굴기 정규식 변경"]
+      },
+      "principles": [
+        {
+          "rule": "회복 가능 점수(estimated_gain_points)는 반드시 해당 체크가 속한 축의 적용 가능(status != 'N/A') 체크 가중치 합을 기준으로 계산한다.",
+          "why": "scorer.py의 _axis_score가 축별 20점 만점 가중 평균을 쓰므로 같은 분모를 써야 예상 점수가 정확하다."
+        },
+        {
+          "rule": "패치 스니펫은 daemon-agent, loop-agent, active-subagent 유형에 맞게 바로 붙여 넣을 수 있는 실전 코드/설정/마크다운 초안으로 작성한다.",
+          "why": "추상적 문구만 출력하면 사용자가 바로 수리에 옮길 수 없다."
+        },
+        {
+          "rule": "Python 3.9+ 표준 라이브러리만 사용하고 기존 mine/build/scan 동작과 테스트를 절대 깨뜨리지 않는다.",
+          "why": "agent-doctor는 외부 의존성 0개 원칙을 유지하는 공개 CLI 도구다."
+        }
+      ],
+      "steps": [
+        "agent_doctor/scorer.py의 모든 check ID와 5축 매핑 대조",
+        "prescribe_agent / prescribe_audit / render_prescriptions_md 계약 준수",
+        "예상 점수 상한 100.0 및 빈 입력/알 수 없는 check ID 예외 안전 처리"
+      ],
+      "references": [
+        "agent_doctor/scorer.py"
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "id": "prescriber-builder",
+      "role_title": "Prescription Engine Builder",
+      "summary": "Python 3.9+ 표준 라이브러리만으로 agent_doctor/prescriber.py를 작성하라. 공개 API 3개를 정확히 제공해야 한다: (1) prescribe_agent(agent: dict, *, include_warn: bool = False) -> dict — score['checks']의 각 체크를 5축(contract_determinism, control_safety, observability_recovery, harness_modularity, maturity_usage)에 매핑하고 축별 적용 가능(status != 'N/A') weight 합 대비 회복 가능 점수(FAIL: round((w/axis_w)*20.0, 1), WARN: round((0.5*w/axis_w)*20.0, 1))를 계산하며, FAIL(include_warn=True면 WARN 포함)마다 {check_id, axis, label, status, detail, estimated_gain_points, action_title, patch_snippet, repair_prompt}를 생성한다. scorer.py의 모든 check ID(io_contract, verification, schema_contract, bounds_budget, sandbox_isolation, secret_hygiene, bounds_rules, model_tools, execution_bounds, safety_guardrails, log_health, error_recovery, role_clarity, repo_docs, observability, error_handling, anatomy_clarity, config_structure, spec_depth, unit_test, implementation_depth, live_running, log_freshness, spawn_proof, file_commits, activity)와 미지 ID 폴백을 지원하고, 반환 키로 candidate_id, agent_name, repo_name, rel_path, kind, current_score, current_tier, total_recoverable_points, projected_score(min(100.0, round(current+gain, 1))), projected_tier, prescriptions(회복점수 내림차순)를 포함하라. (2) prescribe_audit(audit: dict, *, include_warn: bool = False, agent_filter: str | None = None, top_n: int | None = None) -> dict — live_agents를 필터링·정렬(total_recoverable_points 내림차순)·슬라이스해 {schema_version: '5.0', summary: {agents_evaluated, agents_needing_fixes, total_prescriptions, current_overall_score, archived_drafts_count}, agent_prescriptions, archived_cleanup_hint} 반환. (3) render_prescriptions_md(report: dict) -> str — 한국어 마크다운 처방 리포트 렌더링.",
+      "archetype": "pipeline-operator",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6-luna",
+      "family": "openai",
+      "effort": "high",
+      "mode": "write",
+      "owned_paths": [
+        "agent_doctor/prescriber.py"
+      ],
+      "skill_ids": [
+        "scoped-builder",
+        "doctor-prescription-spec"
+      ],
+      "io_contract": {
+        "input_schema": "agent_doctor/scorer.py + audit.json v5.0 schema",
+        "output_schema": "agent_doctor/prescriber.py exporting prescribe_agent, prescribe_audit, render_prescriptions_md",
+        "artifact_pattern": "_workspace/01_prescriber-builder.md"
+      },
+      "bounds": {
+        "timeout_sec": 480,
+        "max_steps": 24,
+        "max_budget_usd": 4.0,
+        "forbidden_actions": [
+          "agent_doctor/prescriber.py 외 다른 파일 수정 금지",
+          "외부 서드파티 패키지 import 금지"
+        ]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/prescriber-builder.jsonl",
+        "recovery_policy": "구문·임포트 오류 시 1회 수정 후 재검증, 반복 실패 시 중단 보고"
+      },
+      "verification_commands": [
+        "python3 -c \"import agent_doctor.prescriber as p; assert hasattr(p, 'prescribe_agent') and hasattr(p, 'prescribe_audit') and hasattr(p, 'render_prescriptions_md')\""
+      ],
+      "critic_of": null,
+      "has_unit_test": true
+    },
+    {
+      "id": "cli-test-builder",
+      "role_title": "CLI Integration & Test Builder",
+      "summary": "Stage 1이 작성한 agent_doctor/prescriber.py와 기존 agent_doctor/cli.py를 읽고 두 가지를 구현하라: (1) agent_doctor/cli.py에 `prescribe` 서브커맨드를 추가한다 — `target` 위치 인자(audit.json 파일 경로 또는 audit.json이 포함된 디렉터리 경로 모두 지원, 없으면 친절한 에러와 종료코드 2 반환), `--agent`(선택 문자열 필터), `--include-warn`(store_true), `--top`(int, default=None), `--out`(선택: .json이면 JSON 저장, 그 외는 마크다운 저장), `--json`(store_true: stdout에 JSON 출력, 아니면 요약 및 마크다운 출력). 기존 mine/build/scan 동작과 출력은 절대 변경하지 않는다. (2) tests/test_prescriber.py를 작성해 daemon-agent, loop-agent, active-subagent 결함별 처방·회복 점수 계산·projected_score 상한·agent_filter/include_warn/top_n·실제 mine_all+score_and_aggregate 연계 CLI 호출(디렉터리 입력, 파일 입력, --json, --out)을 모두 검증하고 `python3 -m unittest discover -s tests -v` 전체 통과를 확인하라.",
+      "archetype": "pipeline-operator",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6-luna",
+      "family": "openai",
+      "effort": "high",
+      "mode": "write",
+      "owned_paths": [
+        "agent_doctor/cli.py",
+        "tests/test_prescriber.py"
+      ],
+      "skill_ids": [
+        "scoped-builder",
+        "doctor-prescription-spec"
+      ],
+      "io_contract": {
+        "input_schema": "agent_doctor/prescriber.py + agent_doctor/cli.py",
+        "output_schema": "Updated agent_doctor/cli.py + tests/test_prescriber.py with all unit tests passing",
+        "artifact_pattern": "_workspace/02_cli-test-builder.md"
+      },
+      "bounds": {
+        "timeout_sec": 480,
+        "max_steps": 24,
+        "max_budget_usd": 4.0,
+        "forbidden_actions": [
+          "agent_doctor/cli.py와 tests/test_prescriber.py 외 다른 파일 수정 금지",
+          "기존 mine/build/scan 서브커맨드 동작 변경 금지"
+        ]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/cli-test-builder.jsonl",
+        "recovery_policy": "테스트 실패 시 원인 수정 후 재실행, 2회 실패 시 보고"
+      },
+      "verification_commands": [
+        "python3 -m unittest discover -s tests -v"
+      ],
+      "critic_of": null,
+      "has_unit_test": true
+    },
+    {
+      "id": "engine-critic",
+      "role_title": "Prescription Engine Critic (Anthropic)",
+      "summary": "Anthropic 패밀리로 agent_doctor/prescriber.py와 agent_doctor/scorer.py를 대조해 모든 check ID 매핑, 축별 회복 점수 공식, projected_score 상한, 0 나눗셈·빈 체크 예외 처리, 패치 스니펫 실효성을 읽기 전용으로 적대적 검토하고 review-json을 반환하라.",
+      "archetype": "harness-architect",
+      "kind": "active-subagent",
+      "backend": "claude",
+      "model": "opus",
+      "family": "anthropic",
+      "effort": "high",
+      "mode": "read-only",
+      "owned_paths": [],
+      "skill_ids": [
+        "cross-critic",
+        "doctor-prescription-spec"
+      ],
+      "io_contract": {
+        "input_schema": "agent_doctor/prescriber.py + agent_doctor/scorer.py",
+        "output_schema": "ReviewJSON{verdict, findings[{severity, file, line, evidence, fix}]}",
+        "artifact_pattern": "_workspace/03_engine-critic.json"
+      },
+      "bounds": {
+        "timeout_sec": 360,
+        "max_steps": 16,
+        "max_budget_usd": 4.0,
+        "forbidden_actions": [
+          "파일 수정 및 쓰기 도구 사용 금지",
+          "미열람 파일 승인 금지"
+        ]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/engine-critic.jsonl",
+        "recovery_policy": "인증·할당량 오류 시 즉시 중단 보고"
+      },
+      "verification_commands": [
+        "assemble.py gate --builder runs/prescriber-builder --critic runs/engine-critic"
+      ],
+      "critic_of": "prescriber-builder",
+      "has_unit_test": true
+    },
+    {
+      "id": "cli-critic",
+      "role_title": "CLI & Test Suite Critic (Google)",
+      "summary": "Google 패밀리로 agent_doctor/cli.py, tests/test_prescriber.py, tests/test_agent_doctor.py를 모두 읽고 기존 CLI 하위 호환성, prescribe 인자·에러 처리, 테스트 실효성과 엣지 케이스를 읽기 전용으로 적대적 검토하고 review-json을 반환하라.",
+      "archetype": "harness-architect",
+      "kind": "active-subagent",
+      "backend": "agy",
+      "model": "gemini-4-carbon-high",
+      "family": "google",
+      "effort": "high",
+      "mode": "read-only",
+      "owned_paths": [],
+      "skill_ids": [
+        "cross-critic",
+        "doctor-prescription-spec"
+      ],
+      "io_contract": {
+        "input_schema": "agent_doctor/cli.py + tests/test_prescriber.py",
+        "output_schema": "ReviewJSON{verdict, findings[{severity, file, line, evidence, fix}]}",
+        "artifact_pattern": "_workspace/03_cli-critic.json"
+      },
+      "bounds": {
+        "timeout_sec": 360,
+        "max_steps": 16,
+        "max_budget_usd": 3.0,
+        "forbidden_actions": [
+          "파일 수정 금지",
+          "미열람 파일 승인 금지"
+        ]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/cli-critic.jsonl",
+        "recovery_policy": "인증·할당량 오류 시 즉시 중단 보고"
+      },
+      "verification_commands": [
+        "assemble.py gate --builder runs/cli-test-builder --critic runs/cli-critic"
+      ],
+      "critic_of": "cli-test-builder",
+      "has_unit_test": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "stage-01-engine",
+      "name": "처방 엔진 구현 (OpenAI Codex)",
+      "execution_mode": "workflow",
+      "parallel": false,
+      "agent_ids": [
+        "prescriber-builder"
+      ]
+    },
+    {
+      "id": "stage-02-cli-tests",
+      "name": "CLI 연결 및 테스트 구현 (OpenAI Codex)",
+      "execution_mode": "workflow",
+      "parallel": false,
+      "agent_ids": [
+        "cli-test-builder"
+      ]
+    },
+    {
+      "id": "stage-03-cross-critique",
+      "name": "병렬 이종 패밀리 교차 비평 (Claude + Gemini)",
+      "execution_mode": "workflow",
+      "parallel": true,
+      "agent_ids": [
+        "engine-critic",
+        "cli-critic"
+      ]
+    }
+  ],
+  "evolution_history": []
+}

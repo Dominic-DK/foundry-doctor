@@ -1,0 +1,250 @@
+{
+  "project_name": "agent-foundry-self-evolve",
+  "goal": "agent-foundry 자기 자신의 관측성(telemetry, trace_id, audit.log, .env.example) 결함을 수리하고, 실행 기록을 회고해 진화 원칙을 추출·반영하는 evolve 엔진과 CLI 및 테스트를 멀티모델 팀으로 구현하고 교차 검증한다.",
+  "domain": "agent-orchestration",
+  "gear": "ephemeral",
+  "execution_mode": "hybrid",
+  "team_pattern": "pipeline",
+  "workspace_root": ".",
+  "redaction_terms": [],
+  "shared_contracts": [
+    "agent_foundry/runner.py",
+    "agent_foundry/cli.py"
+  ],
+  "skills": [
+    {
+      "id": "scoped-builder",
+      "description": "할당된 소유 경로 안에서만 코드와 단위 테스트를 구현하고 실제로 테스트를 실행해 검증한다.",
+      "triggers": {
+        "should_trigger": ["격리 구현", "자가 수리"],
+        "near_miss_do_not_trigger": ["코드 리뷰만"]
+      },
+      "principles": [
+        {
+          "rule": "할당된 owned_paths 바깥의 파일은 절대 수정하지 않는다.",
+          "why": "워크트리 격리 검증에서 소유권 위반으로 변경분이 폐기된다."
+        },
+        {
+          "rule": "Python 3.9+ 표준 라이브러리만 사용하고 기존 테스트 5건을 절대 깨뜨리지 않는다.",
+          "why": "agent-foundry는 외부 의존성 0개 원칙을 유지한다."
+        }
+      ],
+      "steps": ["공유 계약 확인", "배정 경로 내 구현", "단위 테스트 실행"],
+      "references": []
+    },
+    {
+      "id": "cross-critic",
+      "description": "빌더와 다른 모델 패밀리로 변경 파일 전부를 읽기 전용 검토하고 review-json 판정을 반환한다.",
+      "triggers": {
+        "should_trigger": ["교차 비평", "게이트 판정"],
+        "near_miss_do_not_trigger": ["직접 코드 수정"]
+      },
+      "principles": [
+        {
+          "rule": "빌더가 수정한 모든 파일을 직접 열람한 뒤 path:line 근거로만 판정한다.",
+          "why": "미열람 파일이 남으면 assemble.py gate가 실패한다."
+        }
+      ],
+      "steps": ["변경 파일 전수 열람", "계약·예외 안전성 대조", "review-json 반환"],
+      "references": []
+    }
+  ],
+  "agents": [
+    {
+      "id": "telemetry-builder",
+      "role_title": "Telemetry & Observability Builder",
+      "summary": "agent-doctor가 지적한 observability(FAIL)를 해결하라. Python 3.9+ 표준 라이브러리만으로 (1) agent_foundry/telemetry.py를 신설해 new_trace_id() -> str, get_logger(name) -> logging.Logger, record_audit_event(audit_log_path: Path | None, trace_id: str, event: str, **fields) -> dict 함수를 구현한다(실패해도 호출자를 크래시시키지 않도록 OSError 방어). (2) agent_foundry/planner.py의 plan_from_intent에 logging.getLogger('agent_foundry.planner')와 trace_id를 연결해 meta['trace_id']에 담고 구조화 로그를 남긴다. (3) agent_foundry/runner.py의 execute_plan에 logging.getLogger('agent_foundry.runner')와 고유 trace_id를 연결해 <run_dir>/audit.log JSONL에 run_started, agent_spawned, gate_evaluated, retry_triggered, run_finished 이벤트를 기록하고 반환 summary에 trace_id와 audit_log 경로를 추가한다(기존 키와 동작 100% 보존). .env.example은 이미 리드가 생성했으므로 건드리지 마라.",
+      "archetype": "pipeline-operator",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6-luna",
+      "family": "openai",
+      "effort": "high",
+      "mode": "write",
+      "owned_paths": [
+        "agent_foundry/telemetry.py",
+        "agent_foundry/planner.py",
+        "agent_foundry/runner.py"
+      ],
+      "skill_ids": [
+        "scoped-builder"
+      ],
+      "io_contract": {
+        "input_schema": "Existing planner.py + runner.py",
+        "output_schema": "telemetry.py + updated planner.py & runner.py with trace_id and audit.log + .env.example",
+        "artifact_pattern": "_workspace/01_telemetry-builder.md"
+      },
+      "bounds": {
+        "timeout_sec": 480,
+        "max_steps": 24,
+        "max_budget_usd": 4.0,
+        "forbidden_actions": [
+          "owned_paths 외 파일 수정 금지",
+          "외부 서드파티 패키지 import 금지",
+          "실제 시크릿 값 기록 금지"
+        ]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/telemetry-builder.jsonl",
+        "recovery_policy": "테스트 실패 시 1회 수정 후 재검증, 반복 실패 시 보고"
+      },
+      "verification_commands": [
+        "python3 -m unittest discover -s tests -v"
+      ],
+      "critic_of": null,
+      "has_unit_test": true
+    },
+    {
+      "id": "evolve-cli-builder",
+      "role_title": "Evolve Engine & CLI Builder",
+      "summary": "Python 3.9+ 표준 라이브러리만으로 (1) agent_foundry/evolve.py를 구현하라: analyze_run_for_evolution(run_dir: str | Path) -> dict (run_summary.json과 runs/*/report.json을 읽어 실행 요약, 재시도 횟수, 실패 게이트, 비평가 structured_output.findings의 심각도·카테고리 집계를 수행하고 반복 결함마다 {target, observed_defect, generalized_principle, why} 진화 제안을 도출, 손상/누락 파일 안전 처리), apply_evolution_to_plan(plan_path: str | Path, proposals: list[dict]) -> int (지정 플랜 JSON의 evolution_history에 중복 없이 날짜와 함께 추가하고 추가 건수 반환), render_evolution_md(report: dict) -> str (한국어 마크다운 회고 리포트 렌더링). (2) agent_foundry/cli.py에 `evolve` 서브커맨드(`run_dir` 위치 인자, `--apply-to`, `--out`, `--json`)를 추가하라(run_dir이나 run_summary.json 누락 시 에러 메시지와 종료코드 2 반환, 기존 5개 명령어 보존). (3) tests/test_evolve_and_telemetry.py를 작성해 runner의 trace_id·audit.log 생성, evolve 분석·플랜 적용·마크다운 렌더·CLI 정상/오류 케이스를 모두 검증하고 `python3 -m unittest discover -s tests -v` 전체 통과를 확인하라.",
+      "archetype": "pipeline-operator",
+      "kind": "active-subagent",
+      "backend": "codex-exec",
+      "model": "gpt-6-luna",
+      "family": "openai",
+      "effort": "high",
+      "mode": "write",
+      "owned_paths": [
+        "agent_foundry/evolve.py",
+        "agent_foundry/cli.py",
+        "tests/test_evolve_and_telemetry.py"
+      ],
+      "skill_ids": [
+        "scoped-builder"
+      ],
+      "io_contract": {
+        "input_schema": "run_summary.json + runs/*/report.json + cli.py",
+        "output_schema": "evolve.py + updated cli.py + tests/test_evolve_and_telemetry.py passing all tests",
+        "artifact_pattern": "_workspace/02_evolve-cli-builder.md"
+      },
+      "bounds": {
+        "timeout_sec": 480,
+        "max_steps": 24,
+        "max_budget_usd": 4.0,
+        "forbidden_actions": [
+          "owned_paths 외 파일 수정 금지",
+          "기존 plan/check/materialize/run/status 명령 동작 변경 금지"
+        ]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/evolve-cli-builder.jsonl",
+        "recovery_policy": "테스트 실패 시 1회 수정 후 재검증, 반복 실패 시 보고"
+      },
+      "verification_commands": [
+        "python3 -m unittest discover -s tests -v"
+      ],
+      "critic_of": null,
+      "has_unit_test": true
+    },
+    {
+      "id": "telemetry-critic",
+      "role_title": "Telemetry Critic (Anthropic)",
+      "summary": "Anthropic 패밀리로 agent_foundry/telemetry.py, agent_foundry/planner.py, agent_foundry/runner.py를 모두 읽고 trace_id 일관성, audit.log JSONL 예외 안전성, 기존 runner/planner 하위 호환성을 읽기 전용으로 적대적 검토하고 review-json을 반환하라.",
+      "archetype": "harness-architect",
+      "kind": "active-subagent",
+      "backend": "claude",
+      "model": "opus",
+      "family": "anthropic",
+      "effort": "high",
+      "mode": "read-only",
+      "owned_paths": [],
+      "skill_ids": [
+        "cross-critic"
+      ],
+      "io_contract": {
+        "input_schema": "telemetry.py + planner.py + runner.py + .env.example",
+        "output_schema": "ReviewJSON{verdict, findings[]}",
+        "artifact_pattern": "_workspace/03_telemetry-critic.json"
+      },
+      "bounds": {
+        "timeout_sec": 360,
+        "max_steps": 16,
+        "max_budget_usd": 4.0,
+        "forbidden_actions": [
+          "파일 수정 금지",
+          "미열람 파일 승인 금지"
+        ]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/telemetry-critic.jsonl",
+        "recovery_policy": "인증·할당량 오류 시 즉시 보고"
+      },
+      "verification_commands": [
+        "assemble.py gate --builder runs/telemetry-builder --critic runs/telemetry-critic"
+      ],
+      "critic_of": "telemetry-builder",
+      "has_unit_test": true
+    },
+    {
+      "id": "evolve-critic",
+      "role_title": "Evolve & CLI Critic (Google)",
+      "summary": "Google 패밀리로 agent_foundry/evolve.py, agent_foundry/cli.py, tests/test_evolve_and_telemetry.py, tests/test_agent_foundry.py를 모두 읽고 손상·누락 입력 방어, CLI 호환성, 테스트 실효성을 읽기 전용으로 적대적 검토하고 review-json을 반환하라.",
+      "archetype": "harness-architect",
+      "kind": "active-subagent",
+      "backend": "agy",
+      "model": "gemini-4-carbon-high",
+      "family": "google",
+      "effort": "high",
+      "mode": "read-only",
+      "owned_paths": [],
+      "skill_ids": [
+        "cross-critic"
+      ],
+      "io_contract": {
+        "input_schema": "evolve.py + cli.py + tests/test_evolve_and_telemetry.py",
+        "output_schema": "ReviewJSON{verdict, findings[]}",
+        "artifact_pattern": "_workspace/03_evolve-critic.json"
+      },
+      "bounds": {
+        "timeout_sec": 360,
+        "max_steps": 16,
+        "max_budget_usd": 3.0,
+        "forbidden_actions": [
+          "파일 수정 금지",
+          "미열람 파일 승인 금지"
+        ]
+      },
+      "observability": {
+        "log_path": "_workspace/logs/evolve-critic.jsonl",
+        "recovery_policy": "인증·할당량 오류 시 즉시 보고"
+      },
+      "verification_commands": [
+        "assemble.py gate --builder runs/evolve-cli-builder --critic runs/evolve-critic"
+      ],
+      "critic_of": "evolve-cli-builder",
+      "has_unit_test": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "stage-01-telemetry",
+      "name": "관측성·트레이스 수리 (OpenAI Codex)",
+      "execution_mode": "workflow",
+      "parallel": false,
+      "agent_ids": [
+        "telemetry-builder"
+      ]
+    },
+    {
+      "id": "stage-02-evolve",
+      "name": "회고·진화 엔진 및 CLI 구현 (OpenAI Codex)",
+      "execution_mode": "workflow",
+      "parallel": false,
+      "agent_ids": [
+        "evolve-cli-builder"
+      ]
+    },
+    {
+      "id": "stage-03-cross-critique",
+      "name": "병렬 이종 패밀리 교차 비평 (Claude + Gemini)",
+      "execution_mode": "workflow",
+      "parallel": true,
+      "agent_ids": [
+        "telemetry-critic",
+        "evolve-critic"
+      ]
+    }
+  ],
+  "evolution_history": []
+}

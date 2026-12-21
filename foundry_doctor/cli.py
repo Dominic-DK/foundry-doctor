@@ -60,6 +60,7 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         top_n=args.top,
         machine_label=args.machine,
         export_candidates=args.export_candidates,
+        hso_scan_path=args.hso,
     )
     if args.json:
         out_obj = {k: v for k, v in res.items() if k not in ("audit", "prescriptions")}
@@ -182,6 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
     pa.add_argument("--top", type=int, default=None, help="Limit prescriptions to top N agents.")
     pa.add_argument("--machine", default=None, help="Machine label.")
     pa.add_argument("--export-candidates", default=None, help="Optional extra path to export candidates.json for cross-machine merge.")
+    pa.add_argument("--hso", default=None, help="Optional HSO v2.1/v3.0 scan JSON to merge cross-runtime S4 telemetry into maturity scoring.")
     pa.add_argument("--json", action="store_true", help="Print JSON summary.")
     pa.set_defaults(func=_cmd_audit)
 

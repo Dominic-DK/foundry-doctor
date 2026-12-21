@@ -181,15 +181,17 @@ def audit_pipeline(
     top_n: int | None = None,
     machine_label: str | None = None,
     export_candidates: str | Path | None = None,
+    hso_scan_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run deterministic 5-axis agent-doctor audit + prescriptions + Foundry blueprint invariant checks."""
     trace_id = f"fd-audit-{uuid.uuid4().hex[:8]}"
     root_paths = [Path(r).resolve() for r in roots]
     out_path = Path(out_dir).resolve()
     out_path.mkdir(parents=True, exist_ok=True)
-    _append_audit_log(out_path, trace_id, "audit_start", {"roots": [str(p) for p in root_paths], "include_drafts": include_drafts})
+    hso_path = Path(hso_scan_path).expanduser().resolve() if hso_scan_path else None
+    _append_audit_log(out_path, trace_id, "audit_start", {"roots": [str(p) for p in root_paths], "include_drafts": include_drafts, "hso": str(hso_path) if hso_path else None})
 
-    mined = mine_all(roots=root_paths, include_home=include_home, machine_label=machine_label)
+    mined = mine_all(roots=root_paths, include_home=include_home, machine_label=machine_label, hso_scan_path=hso_path)
     cand_text = json.dumps(mined, ensure_ascii=False, indent=2)
     (out_path / "candidates.json").write_text(cand_text, encoding="utf-8")
     if export_candidates:
@@ -226,6 +228,21 @@ def audit_pipeline(
                 except Exception as exc:
                     blueprint_checks.append({"file": str(bp_file), "gate_passed": False, "errors": [str(exc)]})
 
+    hso_bridge: dict[str, Any] | None = None
+    if hso_path and hso_path.is_file():
+        try:
+            hso_raw = json.loads(hso_path.read_text(encoding="utf-8"))
+            hs = hso_raw.get("summary") or {}
+            hso_bridge = {
+                "hso_schema_version": hso_raw.get("schema_version"),
+                "app_binary_drift_count": int(hs.get("app_binary_drift_count") or 0),
+                "s4_used_artifacts_count": int(hs.get("s4_used_artifacts_count") or 0),
+                "cross_runtime_protected_count": int(hs.get("cross_runtime_protected_count") or 0),
+                "safe_global_slim_count": int(hs.get("safe_global_slim_count") or 0),
+            }
+        except Exception:
+            hso_bridge = None
+
     agent_scores = _extract_agent_scores(audit)
     avg_design = round(sum(a["design_total"] for a in agent_scores) / max(1, len(agent_scores)), 1) if agent_scores else 0.0
     result = {
@@ -237,6 +254,7 @@ def audit_pipeline(
         "agent_scores": agent_scores,
         "prescriptions_summary": prescriptions["summary"],
         "blueprint_checks": blueprint_checks,
+        "hso_bridge": hso_bridge,
         "artifacts": {
             **{k: str(v) for k, v in written.items()},
             "prescriptions_md": str(rx_md_path),

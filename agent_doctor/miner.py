@@ -10,6 +10,7 @@ import platform
 import plistlib
 import re
 import shlex
+import sqlite3
 import subprocess
 from collections import Counter
 from pathlib import Path
@@ -244,8 +245,8 @@ def _is_hook_mod_path(rel_path: str) -> bool:
     return "hooks" in parts or fname_low in ("hook.py", "hook.sh", "hook.ts", "hook.js")
 
 
-def count_subagent_spawns(home_dir: Path | None = None) -> dict[str, int]:
-    """Count ONLY real subagent spawns (subagent_type invocations) across local session JSONL logs."""
+def count_subagent_spawns(home_dir: Path | None = None, hso_scan_path: Path | None = None) -> dict[str, int]:
+    """Count real subagent & skill activations across Claude, Codex (SQLite + sessions), Antigravity, and optional HSO JSON."""
     home = home_dir or Path.home()
     counts: Counter[str] = Counter()
     scan_roots = [
@@ -254,6 +255,8 @@ def count_subagent_spawns(home_dir: Path | None = None) -> dict[str, int]:
         home / ".gemini" / "antigravity-cli" / "brain",
     ]
     subagent_re = re.compile(r'"subagent_type"\s*:\s*"([^"]+)"')
+    agy_type_re = re.compile(r'"TypeName"\s*:\s*"([^"]+)"')
+    skill_path_re = re.compile(r"/skills/([A-Za-z0-9_.-]+)/SKILL\.md")
 
     for base in scan_roots:
         if not base.exists():
@@ -277,6 +280,55 @@ def count_subagent_spawns(home_dir: Path | None = None) -> dict[str, int]:
                         suffix = raw.split(":")[-1].strip().lower()
                         if suffix and suffix not in GENERIC_SPAWN_NAMES:
                             counts[suffix] += 1
+                if "antigravity-cli" in root:
+                    for m in agy_type_re.finditer(txt):
+                        raw = m.group(1).strip().lower()
+                        if raw and raw not in GENERIC_SPAWN_NAMES:
+                            counts[raw] += 1
+                if "SKILL.md" in txt:
+                    for m in skill_path_re.finditer(txt):
+                        sn = m.group(1).strip().lower()
+                        if sn:
+                            counts[sn] += 1
+
+    # Codex state_5.sqlite read-only subagent thread_spawn mining
+    codex_db = home / ".codex" / "state_5.sqlite"
+    if codex_db.is_file():
+        try:
+            con = sqlite3.connect(f"file:{codex_db}?mode=ro", uri=True, timeout=1.0)
+            for (src_raw,) in con.execute("SELECT source FROM threads WHERE source LIKE '%subagent%'").fetchall():
+                try:
+                    obj = json.loads(str(src_raw))
+                    ts = (obj.get("subagent") or {}).get("thread_spawn") or {}
+                    for k in ("agent_role", "agent_nickname"):
+                        val = ts.get(k)
+                        if isinstance(val, str) and val.strip():
+                            counts[val.strip().lower()] += 1
+                    ap = ts.get("agent_path")
+                    if isinstance(ap, str) and ap.strip():
+                        counts[Path(ap).name.lower()] += 1
+                except Exception:
+                    continue
+            con.close()
+        except Exception:
+            pass
+
+    # Optional HSO v2.1/v3.0 empirical telemetry merge
+    if hso_scan_path is not None and Path(hso_scan_path).is_file():
+        try:
+            hso = json.loads(Path(hso_scan_path).read_text(encoding="utf-8"))
+            tb = (hso.get("control_plane") or {}).get("telemetry_bridge") or {}
+            for sn, c in (tb.get("skill_calls") or {}).items():
+                k = str(sn).strip().lower()
+                counts[k] = max(counts[k], int(c))
+            for row in (hso.get("epistemic_funnel") or {}).get("diet_table") or []:
+                c = int(row.get("calls_total") or 0)
+                if c > 0 and row.get("name"):
+                    k = str(row["name"]).strip().lower()
+                    counts[k] = max(counts[k], c)
+        except Exception:
+            pass
+
     return dict(counts)
 
 
@@ -1007,10 +1059,15 @@ def scan_home_ecosystem(home_dir: Path | None = None) -> dict[str, Any]:
     return eco
 
 
-def mine_all(roots: list[Path], include_home: bool = True, machine_label: str | None = None) -> dict[str, Any]:
+def mine_all(
+    roots: list[Path],
+    include_home: bool = True,
+    machine_label: str | None = None,
+    hso_scan_path: Path | None = None,
+) -> dict[str, Any]:
     """Mine live daemons, code loop agents, declarative subagents (with real spawn counts), and infra."""
     m_label = machine_label or platform.node() or "local-machine"
-    spawn_counts = count_subagent_spawns() if include_home else {}
+    spawn_counts = count_subagent_spawns(hso_scan_path=hso_scan_path) if (include_home or hso_scan_path) else {}
 
     all_candidates: list[dict[str, Any]] = []
     scanned_repos: list[dict[str, Any]] = []

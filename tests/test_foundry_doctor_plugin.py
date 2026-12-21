@@ -646,6 +646,54 @@ elif cmd == "gate":
             self.assertEqual(names, ["com.home.bot", "com.work.bot", "shared-agent"])
             self.assertTrue(Path(res["artifacts"]["dashboard_nda"]).is_file())
 
+    def test_multiruntime_spawn_mining_and_hso_bridge(self) -> None:
+        import sqlite3
+        from agent_doctor.miner import count_subagent_spawns
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_home = root / "home"
+            # 1. Antigravity transcript with TypeName & SKILL.md activation
+            agy_log = fake_home / ".gemini" / "antigravity-cli" / "brain" / "b1" / ".system_generated" / "logs" / "transcript.jsonl"
+            agy_log.parent.mkdir(parents=True)
+            agy_log.write_text(
+                '{"TypeName":"security-auditor","content":"read /Users/x/.agents/skills/hyper-goal/SKILL.md"}\n',
+                encoding="utf-8",
+            )
+            # 2. Codex state_5.sqlite with subagent thread_spawn
+            cx_db = fake_home / ".codex" / "state_5.sqlite"
+            cx_db.parent.mkdir(parents=True)
+            con = sqlite3.connect(str(cx_db))
+            con.execute("CREATE TABLE threads (source TEXT)")
+            con.execute(
+                "INSERT INTO threads VALUES (?)",
+                (json.dumps({"subagent": {"thread_spawn": {"agent_role": "code-reviewer", "agent_nickname": "Hilbert"}}}),),
+            )
+            con.commit()
+            con.close()
+            # 3. HSO v3.0 scan JSON telemetry bridge
+            hso_p = root / "hso-scan.json"
+            hso_p.write_text(
+                json.dumps({
+                    "schema_version": "hso-v3.0",
+                    "summary": {"app_binary_drift_count": 2, "s4_used_artifacts_count": 58, "cross_runtime_protected_count": 21, "safe_global_slim_count": 0},
+                    "control_plane": {"telemetry_bridge": {"skill_calls": {"hso-only-agent": 9}}},
+                }),
+                encoding="utf-8",
+            )
+
+            counts = count_subagent_spawns(home_dir=fake_home, hso_scan_path=hso_p)
+            self.assertGreaterEqual(counts.get("security-auditor", 0), 1)
+            self.assertGreaterEqual(counts.get("hyper-goal", 0), 1)
+            self.assertGreaterEqual(counts.get("code-reviewer", 0), 1)
+            self.assertEqual(counts.get("hso-only-agent", 0), 9)
+
+            ws = root / "ws"
+            ws.mkdir()
+            res = audit_pipeline([ws], out_dir=root / "out", include_home=False, hso_scan_path=hso_p)
+            self.assertEqual(res["hso_bridge"]["hso_schema_version"], "hso-v3.0")
+            self.assertEqual(res["hso_bridge"]["cross_runtime_protected_count"], 21)
+
 
 if __name__ == "__main__":
     unittest.main()

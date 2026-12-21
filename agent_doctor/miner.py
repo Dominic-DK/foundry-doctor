@@ -364,6 +364,7 @@ def mine_global_agents(home_dir: Path | None, machine_label: str, spawn_counts: 
                 continue
             name = p.stem
             spawns = _lookup_spawn_count(name, spawn_counts)
+            is_ocx_shim = "<!-- generated-by: opencodex -->" in text
             decl_signals = {k: bool(pat.search(text)) for k, pat in DECL_QUALITY_RES.items()}
             out.append(
                 {
@@ -375,8 +376,8 @@ def mine_global_agents(home_dir: Path | None, machine_label: str, spawn_counts: 
                     "repo_has_env_example": True,
                     "rel_path": f"{prefix}/{p.name}",
                     "agent_name": name,
-                    "kind": "declarative-agent",
-                    "bucket_hint": "agent",
+                    "kind": "hook-mod" if is_ocx_shim else "declarative-agent",
+                    "bucket_hint": "infra" if is_ocx_shim else "agent",
                     "lines": text.count("\n") + 1,
                     "content_hash": _content_hash(text),
                     "spawn_count": spawns,
@@ -730,7 +731,14 @@ def mine_daemons(home_dir: Path | None = None, machine_label: str = "local-machi
             "sandbox_danger": flags.get("sandbox") == "danger-full-access",
             "hard_stop_enabled": None,
             "max_turns": None,
-            "has_budget_or_cap": bool(flags.get("budget") or flags.get("max-posts") or flags.get("k") or "ROUNDS" in combined_code),
+            "has_budget_or_cap": bool(
+                flags.get("budget")
+                or flags.get("max-posts")
+                or flags.get("k")
+                or "ROUNDS" in combined_code
+                or CODE_QUALITY_RES["execution_bounds"].search(combined_code)
+                or ("SCRUM_MASTER_AGENT" in combined_code and bool(plist.get("StartCalendarInterval")))
+            ),
             "has_dry_run_or_lock": bool("--dry-run" in combined_code or "lock" in combined_code.lower() or "STOP" in combined_code),
             "group_sessions_isolated": None,
         }
@@ -883,8 +891,9 @@ def mine_repository(repo_path: Path, spawn_counts: dict[str, int]) -> dict[str, 
                 continue
             if len(text.strip()) < 40:
                 continue
+            is_ocx_shim = "<!-- generated-by: opencodex -->" in text
             decl_signals = {k: bool(pat.search(text)) for k, pat in DECL_QUALITY_RES.items()}
-            name = _clean_agent_name(rel_path, "declarative-agent")
+            name = _clean_agent_name(rel_path, "hook-mod" if is_ocx_shim else "declarative-agent")
             has_test = any(stem.replace("-", "_") in t or stem in t for t in test_file_names)
             spawns = _lookup_spawn_count(name, spawn_counts)
             candidates.append(
@@ -897,8 +906,8 @@ def mine_repository(repo_path: Path, spawn_counts: dict[str, int]) -> dict[str, 
                     "repo_has_env_example": has_env_example,
                     "rel_path": rel_path,
                     "agent_name": name,
-                    "kind": "declarative-agent",
-                    "bucket_hint": "agent",
+                    "kind": "hook-mod" if is_ocx_shim else "declarative-agent",
+                    "bucket_hint": "infra" if is_ocx_shim else "agent",
                     "lines": text.count("\n") + 1,
                     "content_hash": _content_hash(text),
                     "spawn_count": spawns,

@@ -127,6 +127,18 @@ python3 -m unittest discover -s tests -v
 claude plugin validate --profile directory --strict .
 ```
 
+## Dominic Harness Suite (HSO v2.0)
+
+`foundry-doctor` は [Harness Standard Ontology (HSO v2.0)](https://github.com/Dominic-DK/harness-ontology) に基づく **Dominic Harness Suite** の **Stage 4（マルチモデル生成・5軸監査/修復）** です。
+
+| ステージ | リポジトリ | 役割 |
+| --- | --- | --- |
+| Stage 0 | [harness-ontology](https://github.com/Dominic-DK/harness-ontology) | HSO v2.0 標準語彙 (`V1`-`V5` · `C1`-`C7` · `S1`-`S4` · `O1`-`O7`) ・ローカル X-Ray アトラス |
+| Stage 1 | [harness-map](https://github.com/Dominic-DK/harness-map) | 起動フォルダ(`--cwd`)・スポーン伝播マップ(`P1`-`P4`)・ドリフト診断・6分野スコアカード |
+| Stage 2 | [harnist](https://github.com/Dominic-DK/harnist) | 実使用ログに基づくスキル軽量化・`base`/`domain`/`project` モジュール・`roles:` 最適化 |
+| Stage 3 | [harnel](https://github.com/Dominic-DK/harnel) | 社内マルチマシン 7層エージェント配置アーキテクチャ |
+| **Stage 4** | **foundry-doctor** *(本リポジトリ)* | マルチモデルチーム生成（`--owned-path` + 異種モデル相互批評）・5軸(80+20) 監査・修復 |
+
 ## ライセンス
 
 MIT License — 詳細は [LICENSE](./LICENSE) をご覧ください。Copyright (c) 2026 Dongkyu Lee (Dominic-DK).

@@ -127,6 +127,18 @@ python3 -m unittest discover -s tests -v
 claude plugin validate --profile directory --strict .
 ```
 
+## Dominic Harness Suite (HSO v2.0)
+
+`foundry-doctor` is **Stage 4 (Multi-Model Forging & 5-Axis Audit/Cure)** of the [Dominic Harness Suite](https://github.com/Dominic-DK/harness-ontology), unified under **Harness Standard Ontology (HSO v2.0)**.
+
+| Stage | Repository | Role |
+| --- | --- | --- |
+| Stage 0 | [harness-ontology](https://github.com/Dominic-DK/harness-ontology) | HSO v2.0 standard vocabulary (`V1`-`V5` · `C1`-`C7` · `S1`-`S4` · `O1`-`O7`) & live X-Ray Atlas |
+| Stage 1 | [harness-map](https://github.com/Dominic-DK/harness-map) | Directory (`--cwd`) & spawn propagation map (`P1`-`P4`), cross-runtime drift & 6-area scorecard |
+| Stage 2 | [harnist](https://github.com/Dominic-DK/harnist) | Real-usage skill diet (`S4`), `base`/`domain`/`project` modules & `roles:` slimming |
+| Stage 3 | [harnel](https://github.com/Dominic-DK/harnel) | 7-layer enterprise multi-machine agent deployment topology |
+| **Stage 4** | **foundry-doctor** *(this repo)* | Multi-model team forging (`--owned-path` + cross-family critique) & 5-axis (80+20) audit/cure |
+
 ## License
 
 MIT License — see [LICENSE](./LICENSE). Copyright (c) 2026 Dongkyu Lee (Dominic-DK).
